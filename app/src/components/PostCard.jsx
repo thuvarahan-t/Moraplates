@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ImageOff, MapPin, Share2, Trash2 } from 'lucide-react'
+import { ImageOff, MapPin, Share2, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link } from './NavLinks'
 import Dish from './Dish'
 import Comments from './Comments'
@@ -19,6 +19,7 @@ import { moderateContent } from '../data/admin'
 import { fetchPostLikers } from '../data/peopleLists'
 import { deleteOwnPost, friendly } from '../data/queries'
 import { shareLink, canteenMapLink } from '../lib/share'
+import { CANTEEN_REPORT_TITLES } from '../lib/canteenReports'
 import '../styles/post-card.css'
 
 const TAP_TIME = 350
@@ -72,6 +73,9 @@ function PostMedia({ photo, foodName, canteen, eager, reaction, onDoubleTap }) {
 
 export default function PostCard({ post, canteen, index = 0, showFollow = false, onLike, onSeen, onDeleted, commentId, onCloseLinkedComment }) {
   const [label, cls] = RATING[post.rating] ?? ['Plate','']
+  const reportTitle = CANTEEN_REPORT_TITLES[post.reportType]
+  const ReportIcon = post.reportType === 'crowd' ? Users : TriangleAlert
+  const subject = reportTitle ? 'report' : 'plate'
   const [pops,setPops] = useState(0)
   const [reaction,setReaction] = useState(0)
   const [open,setOpen] = useState(false)
@@ -97,7 +101,7 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
   const authorPath = post.userId ? '/u/' + post.userId : '/people'
   const canDeletePost = own || allowed
   const photo = removedPhotoPath && post.photoPath === removedPhotoPath ? null : post.photo
-  const canDeletePhoto = allowed && !!photo && !!post.photoPath
+  const canDeletePhoto = allowed && !reportTitle && !!photo && !!post.photoPath
   useEffect(() => { setCommentCount(post.comments ?? 0) }, [post.id, post.comments])
   useEffect(() => {
     if (!onSeen || !card.current || !('IntersectionObserver' in window)) return
@@ -127,10 +131,10 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
       tapHaptic()
       playLikeSound()
     }
-    setReaction(++nextReaction.current)
+    if (!reportTitle) setReaction(++nextReaction.current)
   }
   const share = async path => {
-    const result = await shareLink(path, post.food.name + ' · MoraPlates')
+    const result = await shareLink(path, (reportTitle ?? post.food.name) + ' · MoraPlates')
     if (result === 'copied') toast('Link copied')
   }
   const remove = async (photoOnly = false) => {
@@ -158,7 +162,8 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
     }
   }
   if (deleted) return null
-  return <article ref={card} className="card post social-post rise" style={{'--i':Math.min(index,3)}}>
+  return <article ref={card} className={'card post social-post rise' + (reportTitle ? ' canteen-report-post' : '')}
+    data-report-type={reportTitle ? post.reportType : undefined} style={{'--i':Math.min(index,3)}}>
     <div className="pb ptop"><div className="ph">
       <div className="ph-who">
         <Link className="post-author-avatar" to={authorPath} tabIndex={-1} aria-label="View author profile">
@@ -177,16 +182,21 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
           <small>{post.author.faculty ? post.author.faculty + ' · ' : ''}{timeAgo(post.createdAt)}</small>
         </div>
       </div>
-      <span className={'rt '+cls}>{label}</span>
+      {!reportTitle && <span className={'rt '+cls}>{label}</span>}
       {canDeletePost && <div className="post-manage-actions" role="group" aria-label={own ? 'Manage your post' : 'Manage post'}>
-        {own && <button type="button" className="social-icon" disabled={busy} aria-label="Edit your post" title="Edit your post" onClick={() => openPostEdit(post)}>
+        {own && !reportTitle && <button type="button" className="social-icon" disabled={busy} aria-label="Edit your post" title="Edit your post" onClick={() => openPostEdit(post)}>
           <PencilIcon size={19} />
         </button>}
         <button type="button" className="social-icon" disabled={busy} aria-label={own ? 'Delete your post' : 'Delete post'} title="Delete post" onClick={() => remove()}><Trash2 size={19} /></button>
       </div>}
     </div>{canteen && <Link className="post-location" to={'/canteens/'+canteen.id}><MapPin size={15}/>{canteen.name}</Link>}</div>
+    {reportTitle && <div className="canteen-report-banner">
+      <ReportIcon size={20} aria-hidden="true" />
+      <div><h3>{reportTitle}</h3>{post.caption && <p className="post-caption">{post.caption}</p>}</div>
+    </div>}
     <div className="post-media-wrap">
-      <PostMedia key={photo ?? post.id} photo={photo} foodName={post.food.name} canteen={canteen} eager={index === 0} reaction={reaction} onDoubleTap={onLike && (() => like(true))}/>
+      <PostMedia key={photo ?? post.id} photo={photo} foodName={reportTitle ? `${reportTitle} photo` : post.food.name}
+        canteen={canteen} eager={index === 0} reaction={reaction} onDoubleTap={onLike && (() => like(true))}/>
       {canDeletePhoto && <button type="button" className="mini post-photo-delete" disabled={busy} onClick={() => remove(true)}>
         <ImageOff size={17} /> Delete photo
       </button>}
@@ -195,7 +205,7 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
       <div className="acts">
         <div className="post-likes">
           <button className={'like post-like-toggle'+(post.liked?' on':'')+(post.liked&&pops?' pop':'')} type="button" aria-pressed={post.liked}
-            aria-label={post.liked?'Unlike plate':'Like plate'} onClick={() => like()}><HeartIcon key={pops}/></button>
+            aria-label={`${post.liked ? 'Unlike' : 'Like'} ${subject}`} onClick={() => like()}><HeartIcon key={pops}/></button>
           {supabase && post.likes > 0 ? (
             <button className="post-like-count" type="button" aria-label={`View ${plural(post.likes, 'like')}`} aria-haspopup="dialog"
               title="See who liked this"
@@ -206,8 +216,10 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
         <button className="like" aria-label="Share post" onClick={()=>share('/posts/'+post.id)}><Share2 size={21}/><span>Share</span></button>
         {canteen && <button className="social-icon location-share" aria-label="Share canteen location" onClick={()=>share(canteenMapLink(canteen))}><MapPin size={20}/></button>}
       </div>
-      <div className="post-food"><b>{post.food.name}</b><span>Rs {post.food.price}</span></div>
-      {post.caption && <p className="post-caption"><b>{post.author.name}</b> {post.caption}</p>}
+      {!reportTitle && <>
+        <div className="post-food"><b>{post.food.name}</b><span>Rs {post.food.price}</span></div>
+        {post.caption && <p className="post-caption"><b>{post.author.name}</b> {post.caption}</p>}
+      </>}
     </div>
     {(open || commentId) && <Comments key={commentId || post.id} postId={post.id} commentId={commentId}
       onClose={() => { setOpen(false); if (commentId) onCloseLinkedComment() }}

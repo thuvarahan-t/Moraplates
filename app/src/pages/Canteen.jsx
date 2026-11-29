@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Images, LoaderCircle, Navigation, Share2 } from 'lucide-react'
 import CanteenClosure from '../components/CanteenClosure'
 import CanteenPhotoManager from '../components/CanteenPhotoManager'
+import CanteenReport from '../components/CanteenReport'
 import { exportPhoto } from '../lib/photoEdit'
 import { shareLink, canteenDirectionsLink } from '../lib/share'
 import { supabase } from '../lib/supabase'
@@ -313,6 +314,7 @@ export default function Canteen() {
           )}
         </div>
       </div>
+      <CanteenReport key={c.id} canteenId={c.id} onPosted={invalidate} />
     </div></div></section>
   )
 }

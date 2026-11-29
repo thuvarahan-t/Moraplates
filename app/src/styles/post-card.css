@@ -21,6 +21,20 @@
 .post-author-follow:hover { text-decoration: underline }
 .post-author-follow:disabled { opacity: .55; cursor: default }
 .post-media-wrap { position: relative }
+.canteen-report-post { border-color: #ead4ae }
+.canteen-report-post[data-report-type="food_issue"] { border-color: #efc8c0 }
+.canteen-report-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--ob);
+  color: var(--ot);
+}
+[data-report-type="food_issue"] .canteen-report-banner { background: var(--ab); color: var(--at) }
+.canteen-report-banner svg { flex: none; margin-top: 1px }
+.canteen-report-banner h3 { margin: 0; font-family: inherit; font-size: 1rem; line-height: 1.35 }
+.canteen-report-banner p { margin: 4px 0 0; color: var(--ink); white-space: pre-wrap }
 .post-likes { display: inline-flex; flex: none; align-items: center }
 .post-likes .post-like-toggle.like {
   justify-content: flex-end;

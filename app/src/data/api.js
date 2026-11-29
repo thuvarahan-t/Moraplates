@@ -15,7 +15,7 @@ export async function fetchHome(cache) {
   const [canteens, foods, today] = await Promise.all([
     cache.load('canteen-standings', fetchCanteenStandings),
     cache.load('food-stats', fetchFoodStats),
-    supabase.from('posts').select('id', { count: 'exact', head: true }).gte('created_at', startOfColomboDay()),
+    supabase.from('posts').select('id', { count: 'exact', head: true }).not('food_id', 'is', null).gte('created_at', startOfColomboDay()),
   ])
   if (today.error) throw today.error
   return {
