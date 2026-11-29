@@ -100,6 +100,32 @@
 .map-loading { display: grid; place-items: center; color: var(--mut); }
 .map-google-link { align-self: flex-start; margin-inline-start: 4px; text-decoration: none; }
 
+.canteen-report { margin-top: 20px; padding: clamp(14px, 3vw, 24px); }
+.canteen-report-header, .canteen-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.canteen-report-header h3 { margin-bottom: 4px; }
+.canteen-report-header p, .canteen-report-actions p { color: var(--mut); font-size: 14px; }
+.canteen-report-header .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; transform: none; }
+.canteen-report-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.canteen-report-fields, .canteen-report-photo { display: grid; align-content: start; gap: 8px; }
+.canteen-report-photo > span { font-size: 15px; font-weight: 700; }
+.canteen-report-photo > span em { color: var(--mut); font-size: 13px; font-style: normal; font-weight: 400; }
+.canteen-report-photo .pick { min-height: 160px; }
+.canteen-report-photo .pick img { object-fit: contain; background: var(--soft); }
+.canteen-report-actions, .canteen-report-form > .err { grid-column: 1 / -1; }
+
 @media (max-width: 760px) {
   .bnav a {
     position: relative;
@@ -130,6 +156,7 @@
     transition: transform 75ms linear, width 100ms ease-out, opacity 160ms ease;
   }
   .canteen-card-actions { margin-inline-end: 2px; }
+  .canteen-report-form { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

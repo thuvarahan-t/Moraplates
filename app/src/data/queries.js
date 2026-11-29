@@ -47,22 +47,26 @@ export function friendly(e) {
 const POST_FIELDS = 'id, user_id, canteen_id, food_id, rating, caption, photo_path, created_at, author:profiles!posts_user_id_fkey(full_name, faculty, avatar_path), food:foods(name, price), likes(count), comments(count)'
 export const POST_READS = ['feed', 'own-profile', 'public-profile', 'post', 'canteen', 'food-posts']
 
-/** Latest posts, optionally for one canteen, food or author, with the viewer's likes. */
+const isMissingReportType = error => ['42703', 'PGRST204'].includes(error?.code) && /\breport_type\b/i.test(error.message ?? '')
+
+/** Latest posts with the viewer's likes. Author profile grids show plates. */
 export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId, before, unseen = false, withFollowing = false, limit = 60 } = {}) {
   need()
-  const query = includeSeen => {
-    let q = supabase.from('posts').select(POST_FIELDS + (includeSeen ? ', seen:post_views()' : '')).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit)
+  const query = (includeSeen, includeReportType) => {
+    const fields = POST_FIELDS + (includeReportType ? ', report_type' : '') + (includeSeen ? ', seen:post_views()' : '')
+    let q = supabase.from('posts').select(fields).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit)
     if (includeSeen) q = q.is('seen', null)
     if (postId) q = q.eq('id', postId)
     if (before) q = q.or('created_at.lt.' + before.createdIso + ',and(created_at.eq.' + before.createdIso + ',id.lt.' + before.id + ')')
     if (canteenId) q = q.eq('canteen_id', canteenId)
     if (foodId) q = q.eq('food_id', foodId)
-    if (authorId) q = q.eq('user_id', authorId)
+    if (authorId) q = q.eq('user_id', authorId).not('food_id', 'is', null)
     return q
   }
-  // Keep the actual live posts readable if the seen-history migration is pending.
-  // The feed already filters locally remembered post IDs in that case.
-  const rows = check(await queryWithSeenFallback(query, !!viewerId && unseen))
+  // Keep feed reads working while the seen-history or report migration is pending.
+  const read = includeReportType => queryWithSeenFallback(includeSeen => query(includeSeen, includeReportType), !!viewerId && unseen)
+  const result = await read(true)
+  const rows = check(isMissingReportType(result.error) ? await read(false) : result)
   const authorIds = [...new Set(rows.map(r => r.user_id))]
   const followingReadAt = withFollowing && viewerId ? Date.now() : undefined
   const [likes, badgeStats, follows] = rows.length ? await Promise.all([
@@ -79,6 +83,7 @@ export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId
     userId: r.user_id,
     canteenId: r.canteen_id,
     foodId: r.food_id,
+    reportType: r.report_type ?? null,
     rating: r.rating,
     caption: r.caption,
     photo: photoUrl(r.photo_path),
@@ -86,7 +91,7 @@ export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId
     createdIso: r.created_at,
     createdAt: Date.parse(r.created_at),
     author: { name: r.author?.full_name ?? 'Student', faculty: r.author?.faculty, avatar: photoUrl(r.author?.avatar_path), verified: verified.has(r.user_id) },
-    food: { name: r.food?.name ?? 'Plate', price: r.food?.price ?? 0 },
+    food: r.report_type ? null : { name: r.food?.name ?? 'Plate', price: r.food?.price ?? 0 },
     likes: r.likes[0]?.count ?? 0,
     comments: r.comments[0]?.count ?? 0,
     liked: mine.has(r.id),
@@ -110,6 +115,28 @@ async function removePostPhoto(path) {
   }
 }
 
+// Keep staged images when a network failure leaves the write outcome uncertain.
+const postWriteRejected = result => result.status >= 400 && result.status < 500 &&
+  /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(result.error?.code ?? '')
+
+export async function createCanteenReport(userId, { canteenId, reportType, caption, photo }) {
+  need()
+  if (reportType !== 'crowd' && reportType !== 'food_issue') throw new Error('Choose a report type.')
+  if (!photo?.size) throw new Error('Attach a photo to submit your report.')
+  const photoPath = await uploadPhoto(userId, photo)
+  const result = await supabase.from('posts').insert({
+    canteen_id: canteenId,
+    report_type: reportType,
+    caption: caption?.trim() ?? '',
+    photo_path: photoPath,
+  })
+  if (result.error) {
+    if (postWriteRejected(result)) await removePostPhoto(photoPath)
+    if (isMissingReportType(result.error)) throw new Error('Canteen reporting is unavailable right now.')
+    throw result.error
+  }
+}
+
 export async function updateOwnPost(postId, userId, { canteenId, foodId, rating, caption, photo }) {
   need()
   const stagedPath = photo ? await uploadPhoto(userId, photo) : null
@@ -122,10 +149,7 @@ export async function updateOwnPost(postId, userId, { canteenId, foodId, rating,
     target_photo_path: stagedPath,
   })
   if (result.error) {
-    // Keep the staged image if a network failure leaves the commit uncertain.
-    const rejected = result.status >= 400 && result.status < 500 &&
-      /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(result.error.code ?? '')
-    if (stagedPath && rejected) await removePostPhoto(stagedPath)
+    if (stagedPath && postWriteRejected(result)) await removePostPhoto(stagedPath)
     if (result.error.code === 'PGRST202') throw new Error('Post editing is unavailable right now.')
     throw result.error
   }

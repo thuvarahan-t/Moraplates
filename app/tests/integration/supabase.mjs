@@ -412,6 +412,41 @@ try{
 
   const removeAsModerator = path => moderator.client.storage.from('photos').remove([path])
   const hasPhoto = async path => !(await a.client.storage.from('photos').download(path)).error
+  const readPlateStats = async () => check(await guest.from('profile_stats')
+    .select('plates, canteens_tried, likes_received').eq('user_id', a.id).single())
+  const beforeReports = await readPlateStats()
+  const reportPayload = { canteen_id: moderatedCanteen, report_type: 'crowd', caption: 'Queue by the entrance' }
+  const crowdPhoto = await uploadModerationPhoto()
+  const issuePhoto = await uploadModerationPhoto()
+  assert.ok((await guest.from('posts').insert({ ...reportPayload, photo_path: crowdPhoto })).error, 'Guests cannot submit reports')
+  assert.ok((await a.client.from('posts').insert(reportPayload)).error, 'Reports require a photo')
+  assert.ok((await a.client.from('posts').insert({ ...reportPayload, photo_path: a.id + '/' + randomUUID() + '.png' })).error,
+    'Report photos must exist in Storage')
+  assert.ok((await a.client.from('posts').insert({ ...reportPayload, report_type: 'other', photo_path: crowdPhoto })).error)
+  assert.ok((await a.client.from('posts').insert({ ...reportPayload, food_id: moderatedFood, rating: 'avoid', photo_path: crowdPhoto })).error,
+    'Canteen reports cannot add plate ratings')
+  const crowdReport = check(await a.client.from('posts').insert({ ...reportPayload, photo_path: crowdPhoto }).select('id').single()).id
+  const foodIssueReport = check(await a.client.from('posts').insert({
+    ...reportPayload, report_type: 'food_issue', caption: 'Problem with lunch', photo_path: issuePhoto,
+  }).select('id').single()).id
+  assert.deepEqual(check(await guest.from('posts').select('canteen_id, report_type, food_id, rating, photo_path')
+    .in('id', [crowdReport, foodIssueReport]).order('report_type')), [
+    { canteen_id: moderatedCanteen, report_type: 'crowd', food_id: null, rating: null, photo_path: crowdPhoto },
+    { canteen_id: moderatedCanteen, report_type: 'food_issue', food_id: null, rating: null, photo_path: issuePhoto },
+  ])
+  check(await moderator.client.from('likes').insert({ post_id: crowdReport }))
+  assert.deepEqual(await readPlateStats(), beforeReports)
+  assert.equal(check(await guest.rpc('can_serve_photo', { photo_path: crowdPhoto })), true)
+  check(await guest.storage.from('photos').download(crowdPhoto))
+  await a.client.storage.from('photos').remove([crowdPhoto])
+  assert.equal(await hasPhoto(crowdPhoto), true, 'Authors cannot detach the required report photo')
+  assert.ok((await moderate(moderator.client, 'post_photos', crowdReport, crowdPhoto)).error,
+    'Removing the evidence requires removing the report')
+  assert.deepEqual(check(await moderate(moderator.client, 'posts', crowdReport)), [crowdPhoto])
+  check(await removeAsModerator(crowdPhoto))
+  assert.equal(await hasPhoto(crowdPhoto), false)
+  assert.equal(check(await guest.rpc('can_serve_photo', { photo_path: crowdPhoto })), false)
+
   await removeAsModerator(sharedPhoto)
   assert.equal(await hasPhoto(sharedPhoto), true, 'The role cannot remove a photo before it is queued')
   assert.equal((await moderate(moderator.client, 'post_photos', moderatedPost, coverPhoto)).error?.code, 'P0002')
@@ -457,7 +492,10 @@ try{
   assert.deepEqual(check(await canteenFields('last_reported_status, reported_closed_until, reported_open_until')), {
     last_reported_status: null, reported_closed_until: null, reported_open_until: null,
   })
-  check(await moderate(moderator.client, 'canteens', moderatedCanteen))
+  assert.deepEqual(check(await moderate(moderator.client, 'canteens', moderatedCanteen)), [issuePhoto])
+  assert.equal(check(await guest.from('posts').select('id').eq('id', foodIssueReport).maybeSingle()), null)
+  check(await removeAsModerator(issuePhoto))
+  assert.equal(await hasPhoto(issuePhoto), false)
   assert.equal(check(await guest.from('canteens').select('id').eq('id', moderatedCanteen).maybeSingle()), null)
   moderatedCanteen = null
 

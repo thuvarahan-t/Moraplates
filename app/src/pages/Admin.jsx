@@ -13,6 +13,7 @@ import {useQuery} from '../data/useQuery'
 import Loader from '../components/Loader'
 import {photoUrl} from '../lib/photos'
 import {DEFAULT_CANTEEN_HOURS} from '../lib/food'
+import {CANTEEN_REPORT_TITLES} from '../lib/canteenReports'
 import '../styles/admin-canteen.css'
 
 const RESOURCES={
@@ -84,8 +85,8 @@ function PrimaryPhotoPicker({ canteenId, selected, onSelect, disabled }) {
 }
 
 const recordKey=r=>r.id||[r.user_id,r.post_id,r.canteen_id,r.week_start].filter(Boolean).join('/')
-const title=r=>r.name||r.full_name||r.caption||r.body||r.canteen_id||r.post_id||r.id
-const summary=r=>[r.location,r.rating,r.price!=null?'Rs '+r.price:'',r.week_start,r.created_at?.slice(0,10),r.reported_at?.slice(0,16)].filter(Boolean).join(' · ')
+const title=r=>CANTEEN_REPORT_TITLES[r.report_type]||r.name||r.full_name||r.caption||r.body||r.canteen_id||r.post_id||r.id
+const summary=r=>[r.report_type && r.caption,r.location,r.rating,r.price!=null?'Rs '+r.price:'',r.week_start,r.created_at?.slice(0,10),r.reported_at?.slice(0,16)].filter(Boolean).join(' · ')
 export default function Admin(){
   const admin=useAdmin()
   const {toast}=useFx()
@@ -155,7 +156,7 @@ export default function Admin(){
     <div className="admin-records">{rows?.map(r=><article className="card admin-record" key={recordKey(r)}>
       {r.photo_path&&<ContentPhoto src={photoUrl(r.photo_path)} alt="" loading="lazy"/>}
       <div><b>{title(r)||'Record'}</b><small>{summary(r)}</small><small className="admin-id">{recordKey(r)}</small></div>
-      <div className="admin-actions">{config.fields&&<button className="social-icon" disabled={busy} aria-label="Edit record" onClick={()=>setDraft(editRecord(kind, r))}><Pencil size={18}/></button>}{!config.keep&&<button className="social-icon danger" disabled={busy} aria-label="Delete record" onClick={()=>remove(r)}><Trash2 size={18}/></button>}</div>
+      <div className="admin-actions">{config.fields&&!r.report_type&&<button className="social-icon" disabled={busy} aria-label="Edit record" onClick={()=>setDraft(editRecord(kind, r))}><Pencil size={18}/></button>}{!config.keep&&<button className="social-icon danger" disabled={busy} aria-label="Delete record" onClick={()=>remove(r)}><Trash2 size={18}/></button>}</div>
     </article>)}</div>
     <div className="cacts"><button className="btn ghost sm" disabled={busy||offset===0} onClick={()=>setOffset(o=>Math.max(0,o-50))}>Previous</button><span>Page {offset/50+1}</span><button className="btn ghost sm" disabled={busy||rows?.length!==50} onClick={()=>setOffset(o=>o+50)}>Next</button></div>
     </>}
