@@ -1,51 +1,70 @@
 export const queryKey = (resource, ...args) => `${resource}:${JSON.stringify(args)}`
+export const QUERY_MAX_AGE = 30_000
 
 /** Short-lived reads for the current account. Each key shares one in-flight request. */
-export function createQueryCache(maxAge = 30_000, maxEntries = 64) {
+export function createQueryCache(maxAge = QUERY_MAX_AGE, maxEntries = 64) {
   const entries = new Map()
+  const requests = new Map()
+  const observers = new Map()
 
-  const isFresh = entry => entry?.updatedAt !== undefined && Date.now() - entry.updatedAt < maxAge
+  const isFresh = entry => entry?.expiresAt > Date.now()
 
-  function load(key, loader) {
-    const previous = entries.get(key)
-    if (previous) {
+  function load(key, loader, { expiresAt } = {}) {
+    if (requests.has(key)) return requests.get(key)
+    const cached = entries.get(key)
+    if (cached) {
       entries.delete(key)
-      entries.set(key, previous)
-      if (previous.pending) return previous.pending
-      if (isFresh(previous)) return Promise.resolve(previous.data)
+      entries.set(key, cached)
+      if (isFresh(cached)) return Promise.resolve(cached.data)
     }
 
-    const entry = { data: previous?.data }
-    entry.pending = Promise.resolve().then(loader).then(data => {
-      if (entries.get(key) === entry) entries.set(key, { data, updatedAt: Date.now() })
-      return data
-    }, error => {
-      if (entries.get(key) === entry) {
-        if (previous) entries.set(key, previous)
-        else entries.delete(key)
+    const pending = Promise.resolve().then(loader).then(data => {
+      if (requests.get(key) === pending) {
+        const deadline = Math.min(Date.now() + maxAge, expiresAt?.(data) ?? Infinity)
+        entries.delete(key)
+        entries.set(key, { data, expiresAt: deadline })
+        if (entries.size > maxEntries) entries.delete(entries.keys().next().value)
       }
-      throw error
+      return data
+    }).finally(() => {
+      if (requests.get(key) === pending) requests.delete(key)
     })
-    entries.set(key, entry)
-    if (entries.size > maxEntries) entries.delete(entries.keys().next().value)
-    return entry.pending
+    requests.set(key, pending)
+    return pending
   }
 
-  function invalidate(...resources) {
-    if (!resources.length) {
-      entries.clear()
-      return
+  function remove(key, refresh = true) {
+    entries.delete(key)
+    requests.delete(key)
+    for (const listener of observers.get(key) ?? []) listener(refresh)
+  }
+
+  function invalidate(resources, refresh) {
+    for (const key of new Set([...entries.keys(), ...requests.keys(), ...observers.keys()])) {
+      if (!resources.length || resources.some(name => key === name || key.startsWith(`${name}:`))) remove(key, refresh)
     }
-    for (const key of entries.keys()) {
-      if (resources.some(name => key === name || key.startsWith(`${name}:`))) entries.delete(key)
+  }
+
+  function subscribe(key, listener) {
+    const listeners = observers.get(key) ?? new Set()
+    listeners.add(listener)
+    observers.set(key, listeners)
+    return () => {
+      listeners.delete(listener)
+      if (!listeners.size) observers.delete(key)
     }
   }
 
   return {
     read: key => entries.get(key)?.data,
+    expiresAt: key => entries.get(key)?.expiresAt,
+    pending: key => requests.get(key),
     fresh: key => isFresh(entries.get(key)) ? entries.get(key).data : undefined,
-    remove: key => entries.delete(key),
+    remove,
     load,
-    invalidate,
+    invalidate: (...resources) => invalidate(resources, true),
+    // Optimistic interactions already update the visible list. Invalidate on the next read.
+    evict: (...resources) => invalidate(resources, false),
+    subscribe,
   }
 }

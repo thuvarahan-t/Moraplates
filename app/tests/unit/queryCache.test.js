@@ -54,3 +54,43 @@ test('the cache evicts the least recently used entry when full', async () => {
   assert.equal(cache.read('profile'), undefined)
   assert.deepEqual(cache.read('home'), ['canteens'])
 })
+
+test('settled cache eviction does not interrupt in-flight deduplication', async () => {
+  const cache = createQueryCache(30_000, 1)
+  let complete
+  const pending = cache.load('catalog', () => new Promise(resolve => { complete = resolve }))
+  await cache.load('feed', () => [])
+  await cache.load('other', () => [])
+  assert.equal(cache.load('catalog', () => assert.fail('duplicate load')), pending)
+  complete(['menu'])
+  assert.deepEqual(await pending, ['menu'])
+})
+
+test('a shared catalog keeps its original expiry when the browser reuses it', async context => {
+  const observed = Date.now()
+  const clock = context.mock.method(Date, 'now', () => observed)
+  const cache = createQueryCache()
+  const expiry = observed + 5_000
+  await cache.load('catalog', () => ['menu'], { expiresAt: () => expiry })
+  clock.mock.mockImplementation(() => observed + 4_999)
+  assert.deepEqual(await cache.load('catalog', () => assert.fail('already cached')), ['menu'])
+  assert.equal(cache.expiresAt('catalog'), expiry)
+  clock.mock.mockImplementation(() => expiry)
+  assert.equal(cache.fresh('catalog'), undefined)
+})
+
+test('targeted invalidation notifies active observers and preserves unrelated reads', async () => {
+  const cache = createQueryCache()
+  const postKey = queryKey('post', 'id')
+  await cache.load(postKey, () => ({ id: 'id' }))
+  await cache.load('catalog', () => ['menu'])
+  const updates = []
+  const unsubscribe = cache.subscribe(postKey, refresh => updates.push(refresh))
+  cache.evict('post')
+  cache.invalidate('post')
+  unsubscribe()
+  cache.invalidate('post')
+  assert.deepEqual(updates, [false, true])
+  assert.equal(cache.read(postKey), undefined)
+  assert.deepEqual(cache.fresh('catalog'), ['menu'])
+})
