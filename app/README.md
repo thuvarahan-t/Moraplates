@@ -72,7 +72,7 @@ Enable the Maps JavaScript API with billing in Google Cloud. Set `VITE_GOOGLE_MA
 - Approved content moderators use their regular sign-in to remove posts, post photos, comments, profile photos, and canteen content from the pages where it appears. Deleting a menu item also removes its posts and ratings. Deleting a canteen removes its menu, posts, photos, votes, pins and status reports.
 - The admin console is protected by server-side RPC checks against `public.admin_users`. It manages canteens, foods, content moderation, profile display fields, likes, votes, gallery photos and closure reports. It deliberately does not provision login accounts or assign administrator roles from the browser.
 - Administrators can see the university email and ban or unban an account from its public profile or from **Admin console → Accounts**. Bans revoke existing sessions and hide the account and its content from non-admins. Unbanning restores visibility and requires a fresh login. Administrator accounts are protected.
-- Published photos use `/api/photo`, which checks current visibility on every request. For an existing live deployment, deploy that route and its client URLs before applying `20261128170000_private_visible_photos.sql` so the bucket can become private without breaking visible photos.
+- Published photos use the Supabase `photo` Edge Function. It checks current visibility on every request and can revalidate unchanged photos without resending their bytes. The legacy Vercel `/api/photo` route redirects to the function.
 
 ### Deployment order
 
@@ -95,3 +95,9 @@ Database and Storage are separate systems. Deletion removes the row first, then 
 ### Production hotfix: Vercel direct links and phased migrations
 
 Vercel SPA rewrites are provided in `app/vercel.json` (recommended Vercel Root Directory: `app`) and repository-root `vercel.json` for root-based builds. A new deployment is required for these to take effect. The signed-in feed now retries its original posts query if only the optional `post_views` relationship/table is missing, preserving device-local seen history. This is not a replacement for applying the social and admin migrations. Apply only the pending new migrations, in order, on the existing project after backing up; do not reset or seed the live database.
+
+Deploy the photo function from `app` before deploying the frontend. Browsers call it without a Supabase session, and the function checks `can_serve_photo` before serving any bytes or returning 304.
+
+```sh
+supabase functions deploy photo --no-verify-jwt --use-api
+```
