@@ -3,7 +3,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
-import { fetchPosts, setLike, markPostSeen, POST_READS } from './queries'
+import { fetchPosts, setLike, markPostSeen } from './queries'
+import { POST_READS } from './readKeys'
 import { queryKey } from './queryCache'
 import { readSeen, rememberSeen } from '../lib/seen'
 import { SAMPLE_FOODS, SAMPLE_POSTS } from './sample'
@@ -36,7 +37,7 @@ export function useLikeToggle(postsRef, setPosts) {
     const apply = l => setPosts(ps => ps?.map(x => (x.id === id ? { ...x, liked: l, likes: Math.max(0, x.likes + (x.liked === l ? 0 : l ? 1 : -1)) } : x)) ?? ps)
     apply(liked)
     if (supabase) {
-      const write = setLike(id, userId, liked).then(() => cache.invalidate(...POST_READS)).catch(err => {
+      const write = setLike(id, userId, liked).then(() => cache.evict(...POST_READS)).catch(err => {
         console.error(err)
         apply(!liked)
         toast("Couldn't save your like. Try again.")
@@ -97,12 +98,12 @@ async function fetchFollowingPage(cache, userId, canteenId, page, options) {
 /** Keep current cards in place while reading, and bring back history once the fresh queue is exhausted. */
 export function useFeed(canteenId) {
   const { session, ready } = useAuth()
-  const { cache, version, feedVersion, refreshFeed } = usePost()
+  const { cache, feedVersion, refreshFeed } = usePost()
   const userId = session?.user?.id
   const start = useMemo(() => {
     const seen = readSeen(userId)
     return { seen, page: ready ? readCachedFeed(cache, canteenId, seen) : null }
-  }, [cache, canteenId, userId, ready, version, feedVersion])
+  }, [cache, canteenId, userId, ready, feedVersion])
   const [displayScope, setDisplayScope] = useState(start)
   const [posts, setPosts] = useState(start.page?.posts ?? null)
   const [error, setError] = useState(null)

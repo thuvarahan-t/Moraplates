@@ -6,6 +6,7 @@ import ContentPhoto from './ContentPhoto'
 import { TrashIcon } from './icons'
 import { useQuery } from '../data/useQuery'
 import { fetchHomeCanteenPhotos } from '../data/queries'
+import { HOME_GALLERY_KEY } from '../data/readKeys'
 import { homeCanteenSlides } from '../lib/food'
 import { REDUCED_MOTION } from '../lib/motion'
 import { supabase } from '../lib/supabase'
@@ -15,7 +16,7 @@ const NEXT_PHOTO_MS = 5000
 const scrollIndex = el => Math.round(el.scrollLeft / el.clientWidth)
 
 export default function HomeBanner({ canteens }) {
-  const { data: photos } = useQuery('home-canteen-photos', fetchHomeCanteenPhotos, { enabled: !!supabase })
+  const { data: photos } = useQuery(HOME_GALLERY_KEY, fetchHomeCanteenPhotos, { enabled: !!supabase })
   const removal = useCanteenRemoval()
   const track = useRef(null)
   const removeButton = useRef(null)

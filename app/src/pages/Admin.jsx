@@ -9,6 +9,7 @@ import {usePost} from '../lib/post'
 import {adminList,adminSave,adminDelete} from '../data/admin'
 import {fetchCanteenPhotos} from '../data/queries'
 import {queryKey} from '../data/queryCache'
+import { CANTEEN_READS, CANTEEN_REMOVAL_READS, FOOD_READS, GALLERY_READS, PLATE_READS, POST_READS, PROFILE_READS, VOTE_READS } from '../data/readKeys'
 import {useQuery} from '../data/useQuery'
 import Loader from '../components/Loader'
 import {photoUrl} from '../lib/photos'
@@ -27,6 +28,17 @@ const RESOURCES={
   votes:{label:'Votes'},
   likes:{label:'Likes'},
   canteen_closure_reports:{label:'Closure reports'}
+}
+const AFFECTED_READS = {
+  canteens: CANTEEN_REMOVAL_READS,
+  foods: [...FOOD_READS, ...PLATE_READS],
+  posts: PLATE_READS,
+  comments: POST_READS,
+  profiles: PROFILE_READS,
+  canteen_photos: GALLERY_READS,
+  votes: VOTE_READS,
+  likes: POST_READS,
+  canteen_closure_reports: CANTEEN_READS,
 }
 const newRecord = kind => kind === 'canteens'
   ? { opens_minute: DEFAULT_CANTEEN_HOURS.opensAt * 60, closes_minute: DEFAULT_CANTEEN_HOURS.closesAt * 60, colour: '#E8492F' }
@@ -106,7 +118,7 @@ export default function Admin(){
     adminList(kind,offset).then(data=>{if(live)setRows(data)}).catch(e=>{if(live)setError(e.message)})
     return()=>{live=false}
   },[admin.allowed,kind,offset,tick])
-  const change=()=>{setTick(t=>t+1);invalidate()}
+  const change=()=>{setTick(t=>t+1);invalidate(...AFFECTED_READS[kind])}
   const save=async e=>{
     e.preventDefault()
     if(busy)return

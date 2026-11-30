@@ -3,7 +3,8 @@ import { useAuth, useModeration } from '../lib/auth'
 import { usePost } from '../lib/post'
 import { supabase } from '../lib/supabase'
 import { useSignInGate } from '../lib/useSignInGate'
-import { addComment, deleteComment, fetchComments, friendly, POST_READS } from '../data/queries'
+import { addComment, deleteComment, fetchComments, friendly } from '../data/queries'
+import { POST_READS } from '../data/readKeys'
 import { moderateContent } from '../data/admin'
 import { timeAgo } from '../lib/format'
 import { Link } from './NavLinks'
@@ -161,7 +162,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
       setThread(previous => ({ ...previous, list: [...previous.list, comment] }))
       if (replyTo) setExpanded(previous => ({ ...previous, [replyTo.rootId]: true }))
       setPostedId(comment.id)
-      cache.invalidate(...POST_READS)
+      cache.evict(...POST_READS)
       setText('')
       setReplyTo(null)
       onCount?.(1)
@@ -181,7 +182,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
     try {
       if (own) await deleteComment(id)
       else await moderateContent('comments', id)
-      cache.invalidate(...POST_READS)
+      cache.evict(...POST_READS)
       setThread(previous => ({
         ...previous,
         list: previous.list.filter(comment => comment.id !== id)

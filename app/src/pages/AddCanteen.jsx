@@ -6,6 +6,7 @@ import CropPhoto, { EditPhotoButton } from '../components/CropPhoto'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import { BackIcon, CameraIcon, PinIcon } from '../components/icons'
 import { addCanteen, friendly } from '../data/queries'
+import { CANTEEN_READS, GALLERY_READS, POST_READS } from '../data/readKeys'
 import { useAuth } from '../lib/auth'
 import { centreOf, useFx } from '../lib/fx'
 import { DEFAULT_CANTEEN_HOURS, hourLabel } from '../lib/food'
@@ -49,7 +50,7 @@ export default function AddCanteen() {
     setBusy(true)
     try {
       const {id,photoError} = await addCanteen(session.user.id, { ...f, name: f.name.trim(), location: f.location.trim(), knownFor: f.knownFor.trim(), lat: spot.lat, lng: spot.lng, photo })
-      invalidate()
+      invalidate(...CANTEEN_READS, ...GALLERY_READS, ...POST_READS)
       const [x, y] = centreOf(submitter)
       confetti(x, y, 26)
       toast(photoError?'Canteen added; please retry its photo on the canteen page.':f.name.trim() + ' added. Now add its foods.')

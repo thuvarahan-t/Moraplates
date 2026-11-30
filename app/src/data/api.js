@@ -1,30 +1,17 @@
 import { supabase } from '../lib/supabase'
-import { SAMPLE_CANTEENS, SAMPLE_FOODS, SAMPLE_PLATES_TODAY } from './sample'
+import { QUERY_MAX_AGE } from './queryCache'
+import { fetchFoodStats, loadCanteenStandings, toCanteen, toFood } from './queries'
+import { STANDINGS_KEY } from './readKeys'
 
-import { fetchCanteenStandings, fetchFoodStats } from './queries'
-
-/** Midnight today in Colombo (UTC+5:30, no DST), as an ISO string. */
-function startOfColomboDay() {
-  const offset = 330 * 60_000
-  const local = new Date(Date.now() + offset)
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offset).toISOString()
+export async function fetchCatalog(cache) {
+  const startedAt = Date.now()
+  const [canteens, foods] = await Promise.all([loadCanteenStandings(cache), fetchFoodStats()])
+  return { canteens, foods, expiresAt: Math.min(startedAt + QUERY_MAX_AGE, cache.expiresAt(STANDINGS_KEY) ?? Infinity) }
 }
 
-/** Data for the Home page, sharing catalog reads with the rankings. */
-export async function fetchHome(cache) {
-  const [canteens, foods, today] = await Promise.all([
-    cache.load('canteen-standings', fetchCanteenStandings),
-    cache.load('food-stats', fetchFoodStats),
-    supabase.from('posts').select('id', { count: 'exact', head: true }).not('food_id', 'is', null).gte('created_at', startOfColomboDay()),
-  ])
-  if (today.error) throw today.error
-  return {
-    canteens,
-    foods,
-    platesToday: today.count ?? 0,
-  }
-}
-
-export function sampleHome() {
-  return { canteens: SAMPLE_CANTEENS, foods: SAMPLE_FOODS, platesToday: SAMPLE_PLATES_TODAY }
+export async function fetchPlatesToday(dayStart) {
+  const result = await supabase.from('posts').select('id', { count: 'exact', head: true })
+    .not('food_id', 'is', null).gte('created_at', new Date(dayStart).toISOString())
+  if (result.error) throw result.error
+  return result.count ?? 0
 }

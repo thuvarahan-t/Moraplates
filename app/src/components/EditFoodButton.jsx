@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { friendly, updateFood } from '../data/queries'
+import { FOOD_READS } from '../data/readKeys'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
@@ -56,7 +57,7 @@ function FoodEditDialog({ food, onClose }) {
     setSaving(true)
     try {
       await updateFood(food.id, nextName, nextPrice)
-      invalidate()
+      invalidate(...FOOD_READS)
       toast('Food details updated')
       dialog.current?.close()
     } catch (problem) {

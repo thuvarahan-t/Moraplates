@@ -31,7 +31,7 @@ export default function Home() {
               <span className="hbt">
                 <small>Today's hot plate</small>
                 <b>{hot.name} · {hotCanteen.name}</b>
-                <span>{plural(platesToday, 'post')} today · {superPercent(hot)}% say Super</span>
+                <span>{platesToday !== undefined && `${plural(platesToday, 'post')} today · `}{superPercent(hot)}% say Super</span>
               </span>
               <ChevronIcon />
             </Link>

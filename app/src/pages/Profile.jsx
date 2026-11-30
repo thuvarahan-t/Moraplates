@@ -23,6 +23,7 @@ import { useSignInGate } from '../lib/useSignInGate'
 import { supabase } from '../lib/supabase'
 import { useQuery } from '../data/useQuery'
 import { queryKey } from '../data/queryCache'
+import { PROFILE_READS } from '../data/readKeys'
 import { fetchFollowSummary, fetchPosts, fetchProfilePage, fetchPublicProfile, friendly, updateAvatar, updateProfile } from '../data/queries'
 import { fetchProfileFollowList } from '../data/peopleLists'
 import { InstallButton } from '../components/InstallPrompt'
@@ -34,7 +35,11 @@ export default function Profile() {
   const { session, profile, ready } = useAuth()
   const { cache } = usePost()
   const uid = session?.user?.id
-  const details = useQuery('own-profile', () => fetchProfilePage(uid, cache), { enabled: !!supabase && !!uid })
+  const details = useQuery('own-profile', () => fetchProfilePage(uid, cache), {
+    enabled: !!supabase && !!uid,
+    expiresAt: data => data.expiresAt,
+    refreshAt: data => data?.expiresAt,
+  })
 
   if (!ready) return <section className="view" />
   if (!supabase || !session) {
@@ -118,7 +123,7 @@ function OwnProfile({ uid, email, profile, details }) {
       const file = await exportPhoto(picked, { fixedAspect: 1, max: 600 })
       await updateAvatar(uid, file, profile.avatarPath)
       refreshProfile()
-      invalidate()
+      invalidate(...PROFILE_READS)
       toast('Profile photo updated')
     } catch (err) {
       toast(friendly(err))
@@ -194,7 +199,7 @@ function RemoveProfilePhoto({ profile, disabled, onRemoved }) {
       const { storageRemoved } = await moderateContent('profile_avatars', id, avatarPath)
       setRemovedPath(avatarPath)
       onRemoved?.()
-      invalidate()
+      invalidate(...PROFILE_READS)
       toast(storageRemoved ? 'Profile photo removed' : 'Profile photo removed. File cleanup needs attention.')
     } catch (error) {
       toast(friendly(error))
@@ -321,7 +326,7 @@ function EditProfile({ uid, profile, onDone }) {
     try {
       await updateProfile(uid, { fullName: f.fullName.trim(), faculty: f.faculty.trim(), batch: f.batch.trim() })
       refreshProfile()
-      invalidate()
+      invalidate(...PROFILE_READS)
       toast('Profile saved')
       onDone()
     } catch (e2) {

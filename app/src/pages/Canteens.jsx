@@ -8,10 +8,11 @@ import MapView from '../components/MapView'
 import CanteenThumb, { firstPhotoByCanteen } from '../components/CanteenThumb'
 import Loader from '../components/Loader'
 import { LocationIcon, MapIcon, PlusIcon, SearchIcon } from '../components/icons'
-import { useHomeData } from '../data/useHomeData'
+import { useCanteenDirectory } from '../data/useHomeData'
 import { PIN_LIMIT, useCanteenPins } from '../data/useCanteenPins'
 import { useQuery } from '../data/useQuery'
-import { CANTEEN_GALLERY_KEY, fetchCanteenGallery } from '../data/queries'
+import { fetchCanteenGallery } from '../data/queries'
+import { CANTEEN_GALLERY_KEY } from '../data/readKeys'
 import { supabase } from '../lib/supabase'
 import { byVotes, canteenStatusLabel, hourLabel, isOpen, lastReportLabel, ratingChip, superPercent } from '../lib/food'
 import { tapHaptic } from '../lib/feedback'
@@ -21,7 +22,7 @@ const SORTS = [['votes', 'Top voted'], ['open', 'Open now'], ['cheap', 'Cheapest
 
 /** Canteens ranked by this week's votes, food search, map (renderCanteens() in index.html). */
 export default function Canteens() {
-  const { data, loading } = useHomeData()
+  const { data, loading } = useCanteenDirectory()
   const { canteens, foods } = data
   const navigate = useNavigate()
   const {toast}=useFx()

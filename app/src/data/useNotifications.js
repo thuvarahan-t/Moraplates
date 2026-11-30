@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
+import { usePost } from '../lib/post'
 import { supabase } from '../lib/supabase'
 import { fetchNotifications, fetchUnreadNotifications, markNotificationsRead } from './notifications'
 import { queryKey } from './queryCache'
 import { useQuery } from './useQuery'
 
 const POLL_INTERVAL = 15_000
+const SIGNAL_WINDOW = 75
 const NO_ROWS = []
 
 export function useNotifications({ open }) {
   const { session } = useAuth()
+  const { cache } = usePost()
   const userId = session?.user?.id
   const accessToken = session?.access_token
   const enabled = !!supabase && !!userId
-  const unread = useQuery(queryKey('notification-unread', userId), () => fetchUnreadNotifications(userId), { enabled })
-  const inbox = useQuery(queryKey('notifications', userId), () => fetchNotifications(userId), { enabled: enabled && open })
-  const { reload: reloadCount } = unread
-  const { reload: reloadInbox } = inbox
+  const unreadKey = queryKey('notification-unread', userId)
+  const inboxKey = queryKey('notifications', userId)
+  const unread = useQuery(unreadKey, () => fetchUnreadNotifications(userId), { enabled, revalidateOnFocus: false })
+  const inbox = useQuery(inboxKey, () => fetchNotifications(userId), { enabled: enabled && open, revalidateOnFocus: false })
   const newestId = inbox.data?.rows[0]?.id
-  const scope = useMemo(() => ({ userId, newestId, open }), [userId, newestId, open])
+  const scope = useMemo(() => ({ cache, newestId, open }), [cache, newestId, open])
   const [older, setOlder] = useState(null)
   const [writes, setWrites] = useState(0)
   const [writeError, setWriteError] = useState(false)
@@ -26,17 +29,25 @@ export function useNotifications({ open }) {
   const hasMore = more?.hasMore ?? inbox.data?.hasMore ?? false
   const notifications = more ? [...(inbox.data?.rows ?? NO_ROWS), ...more.rows] : inbox.data?.rows ?? NO_ROWS
 
-  const refresh = useCallback(() => {
-    reloadCount()
-    reloadInbox()
-  }, [reloadCount, reloadInbox])
+  const schedule = useRef(null)
+  const refresh = useCallback(() => schedule.current?.(), [])
 
   useEffect(() => {
     if (!enabled) return
     let subscribed = true
     let channel
+    let signalTimer
+    function scheduleRefresh() {
+      if (signalTimer !== undefined) return
+      signalTimer = setTimeout(async () => {
+        await Promise.allSettled([cache.pending(unreadKey), cache.pending(inboxKey)])
+        signalTimer = undefined
+        if (subscribed) cache.invalidate(unreadKey, inboxKey)
+      }, SIGNAL_WINDOW)
+    }
+    schedule.current = scheduleRefresh
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') refresh()
+      if (document.visibilityState === 'visible') scheduleRefresh()
     }
 
     async function listen() {
@@ -44,11 +55,11 @@ export function useNotifications({ open }) {
         await supabase.realtime.setAuth(accessToken)
         if (!subscribed) return
         channel = supabase.channel(`notifications:${userId}`, { config: { private: true, broadcast: { replication_ready: true } } })
-          .on('broadcast', { event: 'changed' }, () => { if (subscribed) refresh() })
+          .on('broadcast', { event: 'changed' }, () => { if (subscribed) scheduleRefresh() })
           .on('system', '*', ({ extension, status }) => {
-            if (subscribed && extension === 'system' && status === 'ok') refresh()
+            if (subscribed && extension === 'system' && status === 'ok') scheduleRefresh()
           })
-          .subscribe(status => { if (subscribed && status === 'SUBSCRIBED') refresh() })
+          .subscribe(status => { if (subscribed && status === 'SUBSCRIBED') scheduleRefresh() })
       } catch {
         // Foreground refresh and polling still work without Realtime.
       }
@@ -61,13 +72,15 @@ export function useNotifications({ open }) {
     window.addEventListener('online', refreshWhenVisible)
     return () => {
       subscribed = false
+      schedule.current = null
+      clearTimeout(signalTimer)
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
       window.removeEventListener('focus', refreshWhenVisible)
       window.removeEventListener('online', refreshWhenVisible)
       if (channel) void supabase.removeChannel(channel)
     }
-  }, [enabled, userId, accessToken, refresh])
+  }, [enabled, userId, accessToken, cache, unreadKey, inboxKey])
 
   async function loadMore() {
     const beforeId = notifications.at(-1)?.id
@@ -87,10 +100,10 @@ export function useNotifications({ open }) {
     setWriteError(false)
     try {
       const readAt = await markNotificationsRead(userId, id, all)
-      setOlder(current => current && {
+      setOlder(current => current?.scope === scope ? {
         ...current,
         rows: current.rows.map(item => (all ? item.id <= id : item.id === id) && !item.readAt ? { ...item, readAt } : item),
-      })
+      } : current)
       refresh()
       return true
     } catch {

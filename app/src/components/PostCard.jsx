@@ -18,6 +18,7 @@ import { needsSquarePostFrame } from '../lib/postMedia'
 import { moderateContent } from '../data/admin'
 import { fetchPostLikers } from '../data/peopleLists'
 import { deleteOwnPost, friendly } from '../data/queries'
+import { PLATE_READS, POST_READS } from '../data/readKeys'
 import { shareLink, canteenMapLink } from '../lib/share'
 import { CANTEEN_REPORT_TITLES } from '../lib/canteenReports'
 import '../styles/post-card.css'
@@ -151,11 +152,11 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
         setDeleted(true)
         onDeleted?.()
       }
-      invalidate()
+      invalidate(...(photoOnly ? POST_READS : PLATE_READS))
       if (photoOnly) toast(storageRemoved ? 'Photo deleted' : 'Photo removed from the post. File cleanup needs attention.')
       else toast(storageRemoved ? 'Post deleted' : 'Post deleted. Photo cleanup needs attention.')
     } catch (error) {
-      if (allowed) invalidate()
+      if (allowed) invalidate(...(photoOnly ? POST_READS : PLATE_READS))
       toast(allowed ? error.message || 'Could not delete. Try again.' : friendly(error))
     } finally {
       setBusy(false)

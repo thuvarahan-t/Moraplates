@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, LoaderCircle, Navigation, Share2 } from 'lucide-react'
 import CanteenClosure from '../components/CanteenClosure'
 import CanteenPhotoManager from '../components/CanteenPhotoManager'
@@ -20,7 +20,8 @@ import { BackIcon, CameraIcon, CheckIcon, HeartIcon, MapIcon, PinIcon, TrashIcon
 import Slideshow, { Credit, Dots } from '../components/Slideshow'
 import { useQuery } from '../data/useQuery'
 import { queryKey } from '../data/queryCache'
-import { addCanteenPhoto, addFood, pinCanteen, castVote, fetchCanteenPage, friendly, removeVote, reportCanteenStatus } from '../data/queries'
+import { addCanteenPhoto, addFood, pinCanteen, castVote, fetchCanteenPage, fetchCanteenPhotos, fetchPosts, friendly, removeVote, reportCanteenStatus } from '../data/queries'
+import { CANTEEN_READS, FOOD_READS, GALLERY_READS, POST_READS, VOTE_READS } from '../data/readKeys'
 import { useLikeToggle } from '../data/feed'
 import { useAuth } from '../lib/auth'
 import { useCanteenRemoval } from '../lib/useCanteenRemoval'
@@ -38,9 +39,28 @@ export default function Canteen() {
   const navigate = useNavigate()
   const { session } = useAuth()
   const uid = session?.user?.id
-  const { data, loading, error } = useQuery(queryKey('canteen', id), () => supabase ? fetchCanteenPage(id, uid) : Promise.resolve((()=>{const c=SAMPLE_CANTEENS.find(x=>x.id===id);return c?{canteen:c,rank:1+SAMPLE_CANTEENS.filter(x=>x.votes>c.votes).length,foods:SAMPLE_FOODS.filter(f=>f.canteenId===id),posts:samplePosts().filter(p=>p.canteenId===id),myVote:null,photos:[]}:null})()))
+  const { cache, openPost, invalidate } = usePost()
+  const sample = useMemo(() => {
+    if (supabase) return undefined
+    const canteen = SAMPLE_CANTEENS.find(row => row.id === id)
+    return canteen ? {
+      canteen,
+      rank: 1 + SAMPLE_CANTEENS.filter(row => row.votes > canteen.votes).length,
+      foods: SAMPLE_FOODS.filter(food => food.canteenId === id),
+      myVote: null,
+    } : null
+  }, [id])
+  const { data, loading, error } = useQuery(queryKey('canteen', id), () => fetchCanteenPage(id, uid, cache), {
+    enabled: !!supabase,
+    initialData: sample,
+    expiresAt: data => data?.expiresAt,
+    refreshOnExpiry: !!supabase,
+  })
+  const { data: latestPosts } = useQuery(queryKey('canteen-posts', id), () => supabase
+    ? fetchPosts(uid, { canteenId: id, limit: 4 })
+    : samplePosts().filter(post => post.canteenId === id))
+  const { data: gallery } = useQuery(queryKey('canteen-photos', id), () => fetchCanteenPhotos(id), { enabled: !!supabase })
   const { toast, confetti } = useFx()
-  const { openPost, invalidate } = usePost()
   const gate = useSignInGate()
   const voteBtn = useRef(null)
   const photoInput = useRef(null)
@@ -55,10 +75,10 @@ export default function Canteen() {
   useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),30_000);return()=>clearInterval(t)},[])
 
   // Local copy of the latest posts so likes can update optimistically.
-  const [posts, setPosts] = useState(() => data?.posts ?? [])
+  const [posts, setPosts] = useState(() => latestPosts ?? [])
   const postsRef = useRef(posts)
   postsRef.current = posts
-  useEffect(() => { if (data) setPosts(data.posts) }, [data])
+  useEffect(() => { setPosts(latestPosts ?? []) }, [latestPosts])
   const toggleLike = useLikeToggle(postsRef, setPosts)
 
   if (loading && !data) return <section className="view"><div className="band"><div className="wrap"><Back /><Loader label="Loading canteen" /></div></div></section>
@@ -72,7 +92,7 @@ export default function Canteen() {
   }
 
   const { canteen: c, rank, foods, myVote } = data
-  const photos = withPrimaryPhoto(c, data.photos)
+  const photos = withPrimaryPhoto(c, gallery ?? [])
   const menu = [...foods].sort((a, b) => superPercent(b) - superPercent(a) || totalRatings(b) - totalRatings(a))
   const currentVote=localVote?localVote.id:myVote
   const voteCount=localVote?.votes??c.votes
@@ -90,7 +110,7 @@ export default function Canteen() {
       tapHaptic()
       setNow(Date.now())
       toast(action === 'open' ? 'Canteen reported opened' : 'Canteen reported closed today')
-      invalidate()
+      invalidate(...CANTEEN_READS)
     } catch (e) {
       toast(friendly(e))
     } finally {
@@ -116,7 +136,7 @@ export default function Canteen() {
         }
         toast('You voted for ' + c.name)
       }
-      invalidate()
+      invalidate(...VOTE_READS)
       if (!REDUCED_MOTION) voteBtn.current?.animate([{ transform: 'scale(.9)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' })
     } catch (e) {
       setLocalVote(previous)
@@ -133,7 +153,7 @@ export default function Canteen() {
       const file = await exportPhoto(picked, { fixedAspect: 4 / 3 })
       await addCanteenPhoto(uid, c.id, file)
       toast('Photo added to ' + c.name)
-      invalidate()
+      invalidate(...GALLERY_READS)
     } catch (err) {
       toast(friendly(err))
     } finally {
@@ -293,7 +313,7 @@ export default function Canteen() {
             )
           })}
           {!menu.length && <p style={{ color: 'var(--mut)', padding: '12px 0' }}>No foods yet. Add the first one below.</p>}
-          <AddFood canteenId={c.id} names={foods.map(f => f.name.toLowerCase())} onAdded={invalidate} />
+          <AddFood canteenId={c.id} names={foods.map(f => f.name.toLowerCase())} onAdded={() => invalidate(...FOOD_READS)} />
         </div>
 
         <div className="side rise" style={{ '--i': 3 }}>
@@ -302,7 +322,7 @@ export default function Canteen() {
               <MapView points={[{ id: c.id, lat: c.lat, lng: c.lng, label: c.name }]} height={220} />
             </div>
           ) : (
-            <PinIt canteen={c} onPinned={invalidate} />
+            <PinIt canteen={c} onPinned={() => invalidate(...CANTEEN_READS)} />
           )}
           <h3>Latest from here</h3>
           {posts.slice(0, 2).map(p => <PostCard key={p.id} post={p} canteen={c} onLike={toggleLike} />)}
@@ -314,7 +334,7 @@ export default function Canteen() {
           )}
         </div>
       </div>
-      <CanteenReport key={c.id} canteenId={c.id} onPosted={invalidate} />
+      <CanteenReport key={c.id} canteenId={c.id} onPosted={() => invalidate(...POST_READS)} />
     </div></div></section>
   )
 }

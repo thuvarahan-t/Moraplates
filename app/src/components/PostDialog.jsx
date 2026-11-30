@@ -6,7 +6,9 @@ import { tapHaptic } from '../lib/feedback'
 import { centreOf, useFx } from '../lib/fx'
 import { uploadPhoto } from '../lib/photos'
 import { updateOwnPost } from '../data/queries'
+import { COMPOSER_MENU_KEY } from '../data/readKeys'
 import { SAMPLE_CANTEENS, SAMPLE_FOODS } from '../data/sample'
+import { useQuery } from '../data/useQuery'
 import { CameraIcon, CloseIcon } from './icons'
 import Dropdown from './Dropdown'
 import CropPhoto, { EditPhotoButton } from './CropPhoto'
@@ -33,7 +35,7 @@ function friendly(e) {
   return e?.message || 'Something went wrong. Try again.'
 }
 
-export default function PostDialog({ request, onClose, onPosted }) {
+export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) {
   const dlg = useRef(null)
   const submitBtn = useRef(null)
   const nameInput = useRef(null)
@@ -43,7 +45,6 @@ export default function PostDialog({ request, onClose, onPosted }) {
   const { toast, confetti } = useFx()
   const editPost = request.post
 
-  const [menu, setMenu] = useState(null)
   const [canteenId, setCanteenId] = useState(request.canteenId)
   const [foodId, setFoodId] = useState(request.foodId)
   const [openFood, setOpenFood] = useState(0)
@@ -59,6 +60,7 @@ export default function PostDialog({ request, onClose, onPosted }) {
   // Signed out: send them to sign in instead of letting them fill in a form they can't submit.
   const needsSignIn = supabase && !session
   const wrongAuthor = editPost && session?.user.id !== editPost.userId
+  const { data: menu, error: menuError } = useQuery(COMPOSER_MENU_KEY, loadMenu, { enabled: !needsSignIn && !wrongAuthor })
   useEffect(() => {
     if (!needsSignIn) return
     onClose()
@@ -70,16 +72,11 @@ export default function PostDialog({ request, onClose, onPosted }) {
     if (needsSignIn) return
     if (wrongAuthor) { onClose(); return }
     dlg.current?.showModal()
-    let active = true
-    loadMenu().then(data => {
-      if (active) setMenu(data)
-    }).catch(error => {
-      if (!active) return
-      console.error(error)
-      setErr("Couldn't load the menu. Check your connection.")
-    })
-    return () => { active = false }
   }, [needsSignIn, wrongAuthor, onClose])
+
+  useEffect(() => {
+    if (menuError) setErr("Couldn't load the menu. Check your connection.")
+  }, [menuError])
 
   // Only foods from the chosen canteen. Nothing is pre-picked unless the dialog was opened from a canteen or dish.
   const cid = menu?.canteens.some(c => c.id === canteenId) ? canteenId : null
@@ -134,6 +131,8 @@ export default function PostDialog({ request, onClose, onPosted }) {
         const { data, error } = await supabase.from('foods').insert({ canteen_id: cid, name: newName.trim(), price }).select('id').single()
         if (error) throw error
         foodRow = data.id
+        setFoodId(foodRow)
+        onFoodAdded()
       }
       uploadedPath = await uploadPhoto(session.user.id, photo)
       const { error } = await supabase.from('posts').insert({ canteen_id: cid, food_id: foodRow, rating: starsToRating(stars), caption: caption.trim(), photo_path: uploadedPath })

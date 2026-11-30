@@ -2,6 +2,7 @@ import { createContext, lazy, useCallback, useContext, useMemo, useRef, useState
 import Loader from '../components/Loader'
 import { createQueryCache } from '../data/queryCache'
 import { friendly, setProfileFollow } from '../data/queries'
+import { FOOD_READS, PLATE_READS } from '../data/readKeys'
 import { useAuth } from './auth'
 import { useContentVisibility } from './useContentVisibility'
 import { useFx } from './fx'
@@ -62,7 +63,6 @@ export function PostProvider({ children }) {
   const pendingLikes = useMemo(() => new Map(), [userId])
   const { followChanges, changeFollow } = useFollowChanges(cache, userId)
   const [request, setRequest] = useState(null)
-  const [version, setVersion] = useState(0)
   const [feedVersion, setFeedVersion] = useState(0)
 
   const openPost = useCallback((canteenId, foodId) => {
@@ -72,22 +72,21 @@ export function PostProvider({ children }) {
     if (userId && post.userId === userId) setRequest({ canteenId: post.canteenId, foodId: post.foodId, post })
   }, [userId])
   const close = useCallback(() => setRequest(null), [])
-  const posted = useCallback(() => {
-    cache.invalidate()
-    setVersion(v => v + 1)
+  const invalidate = useCallback((...resources) => {
+    cache.invalidate(...resources)
+    if (!resources.length || resources.includes('feed')) setFeedVersion(v => v + 1)
   }, [cache])
-  const refreshFeed = useCallback(() => {
-    cache.invalidate('feed')
-    setFeedVersion(v => v + 1)
-  }, [cache])
+  const refreshFeed = useCallback(() => invalidate('feed'), [invalidate])
+  const posted = useCallback(() => invalidate(...PLATE_READS), [invalidate])
+  const foodAdded = useCallback(() => cache.invalidate(...FOOD_READS), [cache])
 
-  const value = useMemo(() => ({ cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, version, feedVersion, refreshFeed, invalidate: posted }),
-    [cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, version, feedVersion, refreshFeed, posted])
+  const value = useMemo(() => ({ cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, feedVersion, refreshFeed, invalidate }),
+    [cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, feedVersion, refreshFeed, invalidate])
   return (
     <PostContext.Provider value={value}>
       {children}
       {request && <ChunkBoundary fallback={<Loader label="Loading post editor" />} onCancel={close}>
-        <PostDialog request={request} onClose={close} onPosted={posted} />
+        <PostDialog request={request} onClose={close} onPosted={posted} onFoodAdded={foodAdded} />
       </ChunkBoundary>}
     </PostContext.Provider>
   )

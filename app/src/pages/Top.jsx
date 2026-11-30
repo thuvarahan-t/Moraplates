@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { SAMPLE_CANTEENS, SAMPLE_FOODS } from '../data/sample'
 import { applyVote } from '../lib/vote'
 import { Link } from '../components/NavLinks'
 import CanteenThumb, { firstPhotoByCanteen } from '../components/CanteenThumb'
@@ -10,24 +9,36 @@ import Avatar from '../components/Avatar'
 import Loader from '../components/Loader'
 import VotesChart from '../components/VotesChart'
 import { plural } from '../lib/format'
-import { superPercent, totalRatings } from '../lib/food'
+import { byVotes, superPercent, totalRatings } from '../lib/food'
 import { centreOf, useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
 import { useQuery } from '../data/useQuery'
-import { castVote, fetchTop, friendly, removeVote } from '../data/queries'
+import { castVote, fetchCanteenGallery, fetchMyVote, fetchTopFoodies, friendly, removeVote } from '../data/queries'
+import { CANTEEN_GALLERY_KEY, MY_VOTE_KEY, VOTE_READS } from '../data/readKeys'
+import { useCatalogData } from '../data/useHomeData'
 
 const MIN_RATINGS = 3 // a dish needs this many ratings to rank
-const SAMPLE_TOP = { canteens: [...SAMPLE_CANTEENS].sort((a, b) => b.votes - a.votes), foods: SAMPLE_FOODS, foodies: [], myVote: null, photos: [] }
+const EMPTY = []
 
 /** Podium, top dishes, top foodies (renderTop() in index.html). */
 export default function Top() {
   const { session } = useAuth()
-  const { cache, invalidate } = usePost()
+  const { invalidate } = usePost()
   const uid = session?.user?.id
-  const { data, error } = useQuery('top', () => fetchTop(uid, cache), { enabled: !!supabase, initialData: supabase ? undefined : SAMPLE_TOP })
-  const canteens = data?.canteens ?? []
-  const dishes = (data?.foods ?? []).filter(f => totalRatings(f) >= MIN_RATINGS)
+  const catalog = useCatalogData()
+  const foodies = useQuery('top-foodies', fetchTopFoodies, { enabled: !!supabase, initialData: supabase ? undefined : EMPTY })
+  const vote = useQuery(MY_VOTE_KEY, fetchMyVote, {
+    enabled: !!supabase && !!uid,
+    expiresAt: vote => vote.expiresAt,
+    refreshAt: vote => vote?.expiresAt,
+  })
+  const gallery = useQuery(CANTEEN_GALLERY_KEY, fetchCanteenGallery, { enabled: !!supabase, initialData: supabase ? undefined : EMPTY })
+  const error = catalog.error || foodies.error || vote.error || gallery.error
+  const loaded = !!catalog.data && !!foodies.data && !!gallery.data && (!uid || !!vote.data)
+  const catalogCanteens = catalog.data?.canteens
+  const canteens = useMemo(() => catalogCanteens ? [...catalogCanteens].sort(byVotes) : EMPTY, [catalogCanteens])
+  const dishes = (catalog.data?.foods ?? []).filter(f => totalRatings(f) >= MIN_RATINGS)
     .sort((a, b) => superPercent(b) - superPercent(a) || totalRatings(b) - totalRatings(a)).slice(0, 5)
   const nameOf = id => canteens.find(c => c.id === id)?.name ?? ''
 
@@ -38,11 +49,11 @@ export default function Top() {
     <section className="view"><div className="band"><div className="wrap">
       <div className="vh"><div><h2>Top this week</h2><p>Votes reset every Monday at 8am.</p></div></div>
       {error && <div className="card empty"><h3>Couldn't load the rankings</h3><p>Check your connection and try again.</p></div>}
-      {!data && !error && <Loader label="Loading rankings" />}
-      {data && <VotesChart canteens={canteens} />}
-      {data && <VoteBoard canteens={canteens} myVote={data.myVote} photos={data.photos} onVoted={invalidate} />}
+      {!loaded && !error && <Loader label="Loading rankings" />}
+      {loaded && <VotesChart canteens={canteens} />}
+      {loaded && <VoteBoard canteens={canteens} myVote={vote.data?.canteenId ?? null} photos={gallery.data} onVoted={() => invalidate(...VOTE_READS)} />}
 
-      {data && <>
+      {loaded && <>
       <div className="podium">
         {podium.map(([c, n, h, d]) => (
           <Link key={c.id} className="pod" to={`/canteens/${c.id}`} style={{ '--cc': c.colour, '--h': h + 'px', '--d': d }}>
@@ -66,19 +77,19 @@ export default function Top() {
               <span className="rt sup">{superPercent(f)}% Super</span>
             </Link>
           ))}
-          {data && !dishes.length && <p className="rk" style={{ color: 'var(--mut)' }}>Dishes show up here once they have {MIN_RATINGS} ratings.</p>}
+          {!dishes.length && <p className="rk" style={{ color: 'var(--mut)' }}>Dishes show up here once they have {MIN_RATINGS} ratings.</p>}
         </div>
         <div>
           <h3 style={{ marginBottom: 12 }}>Top foodies</h3>
           <div className="foodies">
-            {data?.foodies.map((p, i) => (
+            {foodies.data.map((p, i) => (
               <Link key={p.user_id} className="card fd rise tilt" to={`/u/${p.user_id}`} style={{ '--i': i, textDecoration: 'none', color: 'inherit' }}>
                 <Avatar name={p.full_name} url={p.avatar} />
                 <b>{p.full_name}</b><small>{plural(p.plates, 'plate')}</small>
               </Link>
             ))}
           </div>
-          {data && !data.foodies.length && <p style={{ color: 'var(--mut)' }}>Post a plate to get on the board.</p>}
+          {!foodies.data.length && <p style={{ color: 'var(--mut)' }}>Post a plate to get on the board.</p>}
         </div>
       </div>
       </>}

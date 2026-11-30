@@ -2,8 +2,11 @@
 import { supabase } from '../lib/supabase'
 import { photoUrl, uploadPhoto, compressImage } from '../lib/photos'
 import { isMissingSeenSchema, queryWithSeenFallback } from '../lib/optionalSchema'
-import { byVotes, HOME_CANTEEN_PHOTO_LIMIT } from '../lib/food'
+import { HOME_CANTEEN_PHOTO_LIMIT } from '../lib/food'
 import { BADGES, isVerifiedProfile } from '../lib/badges'
+import { canteenExpiry, nextVoteWeek } from './freshness'
+import { QUERY_MAX_AGE } from './queryCache'
+import { CATALOG_KEY, MY_VOTE_KEY, STANDINGS_KEY } from './readKeys'
 
 const need = () => { if (!supabase) throw new Error('This needs a Supabase project. Add keys to .env.') }
 const check = ({ data, error }) => { if (error) throw error; return data }
@@ -27,12 +30,37 @@ export const toFood = r => ({
   superCount: r.super_count ?? 0, okayCount: r.okay_count ?? 0, avoidCount: r.avoid_count ?? 0,
 })
 
-export async function fetchCanteenStandings() {
+async function fetchCanteenStandings() {
   return check(await supabase.from('canteen_standings').select('*')).map(toCanteen)
+}
+
+export function loadCanteenStandings(cache) {
+  const startedAt = Date.now()
+  return cache.load(STANDINGS_KEY, fetchCanteenStandings, {
+    expiresAt: rows => Math.min(startedAt + QUERY_MAX_AGE, canteenExpiry(rows, startedAt)),
+  })
 }
 
 export async function fetchFoodStats() {
   return check(await supabase.from('food_stats').select('*')).map(toFood)
+}
+
+async function readCanteenRecord(id) {
+  const row = check(await supabase.from('canteen_standings').select('*').eq('id', id).maybeSingle())
+  return row ? toCanteen(row) : null
+}
+
+export async function fetchCanteenRecord(id, cache) {
+  const catalog = cache.fresh(CATALOG_KEY)
+  const canteens = catalog?.canteens ?? cache.fresh(STANDINGS_KEY)
+  const existing = canteens?.find(canteen => canteen.id === id)
+  if (existing) return { canteen: existing, expiresAt: catalog?.expiresAt ?? cache.expiresAt(STANDINGS_KEY) }
+  const startedAt = Date.now()
+  const canteen = await readCanteenRecord(id)
+  return {
+    canteen,
+    expiresAt: Math.min(startedAt + QUERY_MAX_AGE, canteenExpiry(canteen ? [canteen] : [], startedAt)),
+  }
 }
 
 /** Turns Supabase errors into something a student can act on. */
@@ -45,7 +73,6 @@ export function friendly(e) {
 // ---------------------------------------------------------------- posts
 
 const POST_FIELDS = 'id, user_id, canteen_id, food_id, rating, caption, photo_path, created_at, author:profiles!posts_user_id_fkey(full_name, faculty, avatar_path), food:foods(name, price), likes(count), comments(count)'
-export const POST_READS = ['feed', 'own-profile', 'public-profile', 'post', 'canteen', 'food-posts']
 
 const isMissingReportType = error => ['42703', 'PGRST204'].includes(error?.code) && /\breport_type\b/i.test(error.message ?? '')
 
@@ -204,20 +231,25 @@ export async function fetchFoodPageDetails(canteenId, foodId) {
   return canteen && food ? { canteen: toCanteen(canteen), food: toFood(food) } : null
 }
 
-export async function fetchCanteenPage(id, viewerId) {
+export async function fetchCanteenPage(id, viewerId, cache) {
   need()
-  const [c, foods, posts, vote, photos] = await Promise.all([
-    supabase.from('canteen_standings').select('*').eq('id', id).maybeSingle(),
+  const startedAt = Date.now()
+  const catalog = cache.fresh(CATALOG_KEY)
+  const [standings, foods, vote] = await Promise.all([
+    catalog?.canteens ?? loadCanteenStandings(cache),
     supabase.from('food_stats').select('*').eq('canteen_id', id),
-    fetchPosts(viewerId, { canteenId: id, limit: 4 }),
-    viewerId ? supabase.rpc('my_vote') : Promise.resolve({ data: null }),
-    fetchCanteenPhotos(id),
+    viewerId ? loadMyVote(cache) : null,
   ])
-  const all = check(await supabase.from('canteen_standings').select('id, votes_this_week'))
-  const row = check(c)
-  if (!row) return null
-  const rank = 1 + all.filter(x => x.votes_this_week > row.votes_this_week).length
-  return { canteen: toCanteen(row), rank, foods: check(foods).map(toFood), posts, myVote: check(vote), photos }
+  // The Data API can cap an unfiltered standings result even when the target still exists.
+  const canteen = standings.find(row => row.id === id) ?? await readCanteenRecord(id)
+  if (!canteen) return null
+  const rank = 1 + standings.filter(row => row.votes > canteen.votes).length
+  const expiresAt = Math.min(
+    catalog?.expiresAt ?? cache.expiresAt(STANDINGS_KEY) ?? Infinity,
+    canteenExpiry([canteen], startedAt),
+    viewerId ? cache.expiresAt(MY_VOTE_KEY) ?? Infinity : Infinity,
+  )
+  return { canteen, rank, foods: check(foods).map(toFood), myVote: vote?.canteenId ?? null, expiresAt }
 }
 
 /** Sets the location of a canteen that has none yet. Returns false if someone pinned it first. */
@@ -270,18 +302,18 @@ export async function fetchCanteenPhotos(canteenId, limit = 30, offset = 0) {
   return check(await q).map(toCanteenPhoto)
 }
 
-export const CANTEEN_GALLERY_KEY = 'canteen-gallery'
-export const fetchCanteenGallery = () => fetchCanteenPhotos(null, 150)
+export const fetchCanteenGallery = () => fetchPhotosPerCanteen(1)
+export const fetchHomeCanteenPhotos = () => fetchPhotosPerCanteen(HOME_CANTEEN_PHOTO_LIMIT)
 
-export async function fetchHomeCanteenPhotos() {
+async function fetchPhotosPerCanteen(limit) {
   need()
   // Limit the embedded gallery, so a busy canteen cannot crowd out another.
   const rows = check(await supabase.from('canteens')
     .select(`photos:canteen_photos!canteen_photos_canteen_id_fkey(${CANTEEN_PHOTO_FIELDS})`)
     .order('created_at', { referencedTable: 'photos', ascending: false })
     .order('id', { referencedTable: 'photos', ascending: false })
-    .limit(HOME_CANTEEN_PHOTO_LIMIT, { referencedTable: 'photos' }))
-  return rows.flatMap(row => row.photos.map(toCanteenPhoto))
+    .limit(limit, { referencedTable: 'photos' }))
+  return rows.flatMap(row => (row.photos ?? []).map(toCanteenPhoto))
 }
 
 export async function addCanteenPhoto(userId, canteenId, file) {
@@ -303,20 +335,21 @@ export async function deleteCanteenPhoto(photo) {
 
 // ---------------------------------------------------------------- top + profile
 
-async function fetchMyVote() {
-  return check(await supabase.rpc('my_vote'))
+export async function fetchMyVote() {
+  const expiresAt = nextVoteWeek()
+  const canteenId = check(await supabase.rpc('my_vote'))
+  return { canteenId, expiresAt }
 }
 
-export async function fetchTop(viewerId, cache) {
+function loadMyVote(cache) {
+  return cache.load(MY_VOTE_KEY, fetchMyVote, { expiresAt: vote => vote.expiresAt })
+}
+
+export async function fetchTopFoodies() {
   need()
-  const [c, f, p, vote, photos] = await Promise.all([
-    cache.load('canteen-standings', fetchCanteenStandings),
-    cache.load('food-stats', fetchFoodStats),
-    supabase.from('profile_stats').select('user_id, full_name, avatar_path, plates').gt('plates', 0).order('plates', { ascending: false }).limit(4),
-    viewerId ? cache.load('my-vote', fetchMyVote) : null,
-    cache.load(CANTEEN_GALLERY_KEY, fetchCanteenGallery),
-  ])
-  return { canteens: [...c].sort(byVotes), foods: f, foodies: check(p).map(r => ({ ...r, avatar: photoUrl(r.avatar_path) })), myVote: vote, photos }
+  const rows = check(await supabase.from('profile_stats').select('user_id, full_name, avatar_path, plates')
+    .gt('plates', 0).order('plates', { ascending: false }).limit(4))
+  return rows.map(row => ({ ...row, avatar: photoUrl(row.avatar_path) }))
 }
 
 export async function fetchProfilePage(userId, cache) {
@@ -324,10 +357,12 @@ export async function fetchProfilePage(userId, cache) {
   const [stats, posts, vote] = await Promise.all([
     supabase.from('profile_stats').select('*').eq('user_id', userId).maybeSingle(),
     fetchPosts(userId, { authorId: userId, limit: 60 }),
-    cache.load('my-vote', fetchMyVote),
+    loadMyVote(cache),
   ])
-  const favCanteen = vote ? check(await supabase.from('canteens').select('id, name').eq('id', vote).maybeSingle()) : null
-  return { stats: check(stats), posts, favCanteen }
+  const favCanteen = vote.canteenId
+    ? check(await supabase.from('canteens').select('id, name').eq('id', vote.canteenId).maybeSingle())
+    : null
+  return { stats: check(stats), posts, favCanteen, expiresAt: vote.expiresAt }
 }
 
 /** Someone else's profile: details, stats and plates. Votes stay private. */

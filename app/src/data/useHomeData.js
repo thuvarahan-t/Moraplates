@@ -1,25 +1,48 @@
 import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { fetchHome, sampleHome } from './api'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
+import { fetchCatalog, fetchPlatesToday } from './api'
+import { COLOMBO_DAY_MS, startOfColomboDay } from './freshness'
+import { CATALOG_KEY, PLATES_TODAY_KEY } from './readKeys'
+import { SAMPLE_CANTEENS, SAMPLE_FOODS, SAMPLE_PLATES_TODAY } from './sample'
 import { useQuery } from './useQuery'
 
-const EMPTY = { canteens: [], foods: [], platesToday: 0 }
-const SAMPLE = sampleHome()
+const EMPTY = { canteens: [], foods: [] }
+const SAMPLE = { canteens: SAMPLE_CANTEENS, foods: SAMPLE_FOODS }
 
-/** Sample mode resolves synchronously so the first paint matches index.html exactly. */
-export function useHomeData() {
-  const { toast } = useFx()
+export function useCatalogData() {
   const { cache } = usePost()
-  const { data, loading, error } = useQuery('home', () => fetchHome(cache), {
+  return useQuery(CATALOG_KEY, () => fetchCatalog(cache), {
     enabled: !!supabase,
     initialData: supabase ? undefined : SAMPLE,
+    expiresAt: data => data.expiresAt,
+    refreshOnExpiry: true,
+    hideExpired: true,
   })
+}
 
+export function useCanteenDirectory() {
+  const { toast } = useFx()
+  const { data, loading, error } = useCatalogData()
   useEffect(() => {
     if (error) toast("Couldn't load canteens. Check your connection.")
   }, [error, toast])
-
   return { data: data ?? EMPTY, loading }
+}
+
+export function useHomeData() {
+  const catalog = useCanteenDirectory()
+  const plates = useQuery(PLATES_TODAY_KEY, async () => {
+    const day = startOfColomboDay()
+    return { count: await fetchPlatesToday(day), expiresAt: day + COLOMBO_DAY_MS }
+  }, {
+    enabled: !!supabase,
+    expiresAt: data => data.expiresAt,
+    refreshAt: data => data?.expiresAt,
+  })
+  return {
+    ...catalog,
+    data: { ...catalog.data, platesToday: supabase ? plates.data?.count : SAMPLE_PLATES_TODAY },
+  }
 }
