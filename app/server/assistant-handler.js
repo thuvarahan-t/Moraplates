@@ -9,29 +9,27 @@ const MAX_BODY_BYTES = 48 * 1024
 const WINDOW_MS = 60_000
 const REQUESTS_PER_WINDOW = 6
 
-function send(response, status, body) {
-  response.statusCode = status
-  response.setHeader('Content-Type', 'application/json; charset=utf-8')
-  response.setHeader('Cache-Control', 'no-store')
-  if (status === 429) response.setHeader('Retry-After', '60')
-  response.end(JSON.stringify(body))
+function reply(status, body, extraHeaders) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders }
+  if (status === 429) headers['Retry-After'] = '60'
+  return { status, headers, body: JSON.stringify(body) }
 }
 
-async function readChatRequest(request) {
-  if (Number(request.headers['content-length']) > MAX_BODY_BYTES) return null
-  if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') return null
-  let body = request.body
+async function readChatRequest(getHeader, body, readChunks) {
+  if (Number(getHeader('content-length')) > MAX_BODY_BYTES) return null
+  if (getHeader('content-type')?.split(';')[0].trim() !== 'application/json') return null
   if (body === undefined) {
-    const chunks = []
+    const decoder = new TextDecoder()
+    let text = ''
     let size = 0
-    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-      size += chunk.length
+    for await (const chunk of readChunks()) {
+      size += chunk.byteLength
       if (size > MAX_BODY_BYTES) return null
-      chunks.push(chunk)
+      text += decoder.decode(chunk, { stream: true })
     }
-    body = Buffer.concat(chunks).toString('utf8')
+    body = text + decoder.decode()
   }
-  if (Buffer.isBuffer(body)) body = body.toString('utf8')
+  if (body instanceof Uint8Array) body = new TextDecoder().decode(body)
   if (typeof body === 'string') body = JSON.parse(body)
   return body
 }
@@ -70,7 +68,7 @@ function cleanHistory(history) {
   })
 }
 
-export function createAssistantHandler(env, { fetchImpl = fetch } = {}) {
+function createAssistant(env, { fetchImpl = fetch } = {}) {
   const apiKey = env.GEMINI_API_KEY?.trim()
   const url = env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '')
   const anonKey = env.VITE_SUPABASE_ANON_KEY?.trim()
@@ -87,40 +85,66 @@ export function createAssistantHandler(env, { fetchImpl = fetch } = {}) {
     return true
   }
 
-  return async (request, response) => {
-    if (request.method !== 'POST') {
-      response.setHeader('Allow', 'POST')
-      return send(response, 405, { error: 'Use POST for questions.', code: 'invalid_question' })
+  return async ({ method, getHeader, body, readChunks }) => {
+    if (method !== 'POST') {
+      return reply(405, { error: 'Use POST for questions.', code: 'invalid_question' }, { Allow: 'POST' })
     }
     if (!apiKey || !url || !anonKey) {
-      return send(response, 503, { error: 'Helena is waiting for setup.', code: 'not_configured' })
+      return reply(503, { error: 'Helena is waiting for setup.', code: 'not_configured' })
     }
-    const chat = await readChatRequest(request).catch(() => null)
+    const chat = await readChatRequest(getHeader, body, readChunks).catch(() => null)
     const question = typeof chat?.question === 'string' ? chat.question.trim() : ''
     if (!question || question.length > MAX_QUESTION_LENGTH) {
-      return send(response, 400, { error: 'Enter a question up to 400 characters.', code: 'invalid_question' })
+      return reply(400, { error: 'Enter a question up to 400 characters.', code: 'invalid_question' })
     }
 
     try {
-      const userId = await readStudent(url, anonKey, request.headers.authorization, fetchImpl)
+      const userId = await readStudent(url, anonKey, getHeader('authorization'), fetchImpl)
       if (!userId) {
-        return send(response, 401, { error: 'Sign in with your university email to ask.', code: 'unauthorized' })
+        return reply(401, { error: 'Sign in with your university email to ask.', code: 'unauthorized' })
       }
       const greeting = greetAssistant(question, chat.context)
-      if (greeting) return send(response, 200, greeting)
+      if (greeting) return reply(200, greeting)
       if (!reserveRequest(userId)) {
-        return send(response, 429, { error: 'The kitchen is busy. Try again in a minute.', code: 'rate_limited' })
+        return reply(429, { error: 'The kitchen is busy. Try again in a minute.', code: 'rate_limited' })
       }
       const catalog = await loadAssistantCatalog({ url, anonKey, fetchImpl })
       const answer = await askAssistantModel({
         apiKey, question: stripContactDetails(question), history: cleanHistory(chat.history), context: chat.context, catalog, fetchImpl,
       })
-      return send(response, 200, answer)
+      return reply(200, answer)
     } catch (error) {
       if (error?.status === 429) {
-        return send(response, 429, { error: 'The kitchen is busy. Try again in a minute.', code: 'rate_limited' })
+        return reply(429, { error: 'The kitchen is busy. Try again in a minute.', code: 'rate_limited' })
       }
-      return send(response, 503, { error: 'Helena is temporarily unavailable.', code: 'unavailable' })
+      return reply(503, { error: 'Helena is temporarily unavailable.', code: 'unavailable' })
     }
+  }
+}
+
+export function createAssistantHandler(env, options) {
+  const ask = createAssistant(env, options)
+  return async (request, response) => {
+    const { status, headers, body } = await ask({
+      method: request.method,
+      getHeader: name => request.headers[name],
+      body: request.body,
+      readChunks: () => request.iterator({ destroyOnReturn: false }),
+    })
+    response.statusCode = status
+    for (const [name, value] of Object.entries(headers)) response.setHeader(name, value)
+    response.end(body)
+  }
+}
+
+export function createAssistantFetchHandler(env, options) {
+  const ask = createAssistant(env, options)
+  return async request => {
+    const { status, headers, body } = await ask({
+      method: request.method,
+      getHeader: name => request.headers.get(name),
+      readChunks: () => request.body?.values({ preventCancel: true }) ?? [],
+    })
+    return new Response(body, { status, headers })
   }
 }

@@ -22,7 +22,7 @@ With no Supabase keys the app runs on the sample data from the handoff (`src/dat
 
 ## Configure Helena
 
-Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys). Set `GEMINI_API_KEY` in `app/.env.local` and restart Vite. On Vercel, set the same server environment variable and redeploy. The assistant requires an existing `@uom.lk` sign-in and uses the configured Supabase public canteen and menu views.
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys). Set `GEMINI_API_KEY` in `app/.env.local` and restart Vite. In Cloudflare, store it as a Worker secret. The assistant requires an existing `@uom.lk` sign-in and uses the configured Supabase public canteen and menu views.
 
 Tap **Helena**, the chef icon at the bottom right, to ask in English, Tamil, Sinhala, Tanglish, or romanized Sinhala. Helena follows the language of each question and remembers explicit language preferences in the current browser tab. The student's name stays in the browser and appears in greetings. Gemini interprets the question using up to eight relevant recent exchanges and public catalog labels. The server uses current Supabase records to write the answer.
 
@@ -101,3 +101,19 @@ Deploy the photo function from `app` before deploying the frontend. Browsers cal
 ```sh
 supabase functions deploy photo --no-verify-jwt --use-api
 ```
+
+### Deploy to Cloudflare Workers
+
+The `moraplates` Worker serves the Vite build from `dist` and runs Helena and legacy photo redirects under `/api`. Published photos continue to load from the Supabase photo function.
+
+Run from `app` with the public Vite settings in `.env.local` or the build environment.
+
+```sh
+npm ci
+npm run build
+npx wrangler deploy
+```
+
+On the first deploy, pass `--secrets-file` with a private JSON file containing only `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `GEMINI_API_KEY`. Cloudflare carries these settings into later deployments. Keep the Gemini key out of the Vite build and Git.
+
+Verify the deployment on its `workers.dev` URL before attaching `moraplates.live` as a Worker Custom Domain. At the custom domain, verify the home page, a deep link, the sign-in page, a published photo, and `/api/ask`.
