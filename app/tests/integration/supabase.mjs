@@ -42,6 +42,21 @@ try{
   check(await a.client.storage.from('photos').upload(path,png,{contentType:'image/png'}))
   post=check(await a.client.from('posts').insert({canteen_id:'wala',food_id:food,rating:'super',photo_path:path,caption:'Integration test'}).select('id').single()).id
   const guest = client(anon)
+  const catalogState = async () => check(await guest.rpc('catalog_cache_state'))
+  const catalogSnapshot = async () => check(await guest.rpc('public_catalog_snapshot'))
+  const revision = async () => BigInt((await catalogState()).catalogRevision)
+  const originalCatalog = await catalogSnapshot()
+  assert.match(originalCatalog.voteWeek, /^\d{4}-\d{2}-\d{2}$/)
+  assert.ok(Number.isFinite(Date.parse(originalCatalog.observedAt)))
+  assert.match(originalCatalog.visibilityRevision, /^\d+$/)
+  assert.equal(originalCatalog.catalogRevision, (await catalogState()).catalogRevision)
+  const originalFood = originalCatalog.foods.find(row => row.id === food)
+  assert.equal(originalFood.price, 200)
+  assert.equal(originalFood.super_count, 1)
+  assert.ok(!Object.hasOwn(originalFood, 'created_by'), 'The snapshot projects only the needed guest fields')
+  for (const rpc of ['catalog_cache_state', 'public_catalog_snapshot']) {
+    assert.ok((await b.client.rpc(rpc)).error, `${rpc} has no authenticated variant`)
+  }
   const pushSubscription = {
     push_endpoint: 'https://web.push.apple.com/' + randomUUID(),
     push_p256dh: 'B' + 'A'.repeat(86),
@@ -64,6 +79,9 @@ try{
   assert.deepEqual(check(await guest.from('foods').select('name, price, canteen_id, created_by').eq('id', food).single()), {
     name: foodChanges.new_name.trim(), price: 275, canteen_id: 'wala', created_by: a.id,
   })
+  const editedCatalog = await catalogSnapshot()
+  assert.ok(BigInt(editedCatalog.catalogRevision) > BigInt(originalCatalog.catalogRevision))
+  assert.equal(editedCatalog.foods.find(row => row.id === food).price, 275)
 
   const addComment = async (author, body, parent_id = null) => check(await author.from('comments')
     .insert({ post_id: post, body, parent_id }).select('id').single()).id
@@ -281,12 +299,24 @@ try{
     .insert({ canteen_id: adminCanteen, photo_path: path }).select('id').single()).id
   const timingAndCover = { id: adminCanteen, name, location: 'Updated', opens_minute: 390, closes_minute: 405, primary_photo_id: galleryPhoto }
   assert.ok((await a.client.rpc('admin_save', { kind: 'canteens', p: timingAndCover })).error)
+  const beforeCoverSelection = await revision()
   check(await b.client.rpc('admin_save', { kind: 'canteens', p: timingAndCover }))
   const details = async () => check(await guest.from('canteen_standings')
     .select('opens_minute, closes_minute, primary_photo_id, primary_photo_path').eq('id', adminCanteen).single())
+  const catalogCanteen = async () => (await catalogSnapshot()).canteens.find(row => row.id === adminCanteen)
   assert.deepEqual(await details(), { opens_minute: 390, closes_minute: 405, primary_photo_id: galleryPhoto, primary_photo_path: path })
+  assert.ok(await revision() > beforeCoverSelection)
+  const originalCoverCredit = (await catalogCanteen()).primary_photo_author
+  const beforeCreditEdit = await revision()
+  check(await a.client.from('profiles').update({ full_name: 'Updated gallery credit' }).eq('id', a.id))
+  assert.ok(await revision() > beforeCreditEdit)
+  assert.equal((await catalogCanteen()).primary_photo_author, 'Updated gallery credit')
+  check(await a.client.from('profiles').update({ full_name: originalCoverCredit }).eq('id', a.id))
+  const beforeGalleryDelete = await revision()
   check(await a.client.from('canteen_photos').delete().eq('id', galleryPhoto))
   assert.equal((await details()).primary_photo_id, null)
+  assert.ok(await revision() > beforeGalleryDelete)
+  assert.equal((await catalogCanteen()).primary_photo_path, null)
 
   const status = async () => check(await guest.from('canteen_standings')
     .select('reported_closed_until, reported_open_until').eq('id', adminCanteen).single())
@@ -296,11 +326,17 @@ try{
   check(await a.client.rpc('report_canteen_open', reopenCanteen))
   assert.deepEqual(await status(), { reported_closed_until: null, reported_open_until: null })
 
+  const beforeClosure = await revision()
   check(await a.client.rpc('report_canteen_closed', reopenCanteen))
   assert.ok((await status()).reported_closed_until)
+  assert.ok(await revision() > beforeClosure)
+  assert.equal((await catalogCanteen()).last_reported_status, 'closed')
   const beforeReopen = Date.now()
+  const beforeReopenRevision = await revision()
   check(await b.client.rpc('report_canteen_open', reopenCanteen))
   const reopened = await status()
+  assert.ok(await revision() > beforeReopenRevision)
+  assert.equal(Date.parse((await catalogCanteen()).reported_open_until), Date.parse(reopened.reported_open_until))
   const openExpiry = Date.parse(reopened.reported_open_until)
   assert.equal(reopened.reported_closed_until, null, 'Another student can clear an active closure')
   assert.ok(openExpiry >= beforeReopen + 59 * 60_000 && openExpiry <= Date.now() + 61 * 60_000)
@@ -335,10 +371,15 @@ try{
 
   const openReports = await a.client.from('canteen_open_reports').select('canteen_id').eq('canteen_id', adminCanteen)
   assert.ok(openReports.error || openReports.data.length === 0, 'Open report rows remain private')
-  check(await b.client.rpc('admin_delete',{kind:'canteens',p:{id:adminCanteen}}));adminCanteen=null
+  const beforeCanteenDelete = await revision()
+  check(await b.client.rpc('admin_delete',{kind:'canteens',p:{id:adminCanteen}}))
+  assert.ok(await revision() > beforeCanteenDelete)
+  assert.equal(await catalogCanteen(), undefined)
+  adminCanteen=null
   const voteTotals = async () => Object.fromEntries(check(await guest.from('canteen_standings')
     .select('id, votes_this_week').in('id', ['wala', 'goda'])).map(row => [row.id, row.votes_this_week]))
   const beforeVotes = await voteTotals()
+  const revisionBeforeVotes = await revision()
   check(await a.client.rpc('cast_vote',{canteen:'wala'}))
   check(await b.client.rpc('cast_vote',{canteen:'goda'}))
   assert.deepEqual(await voteTotals(), { wala: beforeVotes.wala + 1, goda: beforeVotes.goda + 1 })
@@ -349,6 +390,7 @@ try{
   assert.equal(check(await a.client.rpc('my_vote')),null)
   check(await b.client.rpc('remove_vote'))
   assert.deepEqual(await voteTotals(), beforeVotes)
+  assert.equal(await revision(), revisionBeforeVotes, 'Votes use the cache TTL')
   const deleted=check(await a.client.from('posts').delete().eq('id',post).eq('user_id',a.id).select('photo_path').single())
   assert.equal(deleted.photo_path,path)
   check(await a.client.storage.from('photos').remove([path]))
@@ -586,6 +628,9 @@ try{
     assert.ok(!result.ok, 'Legacy public Storage URLs cannot bypass visibility checks')
   }
   await assertVisibility(guest, true)
+  const catalogBeforeBan = await catalogSnapshot()
+  assert.ok(catalogBeforeBan.canteens.some(row => row.id === adminCanteen))
+  assert.ok(catalogBeforeBan.foods.some(row => row.id === hiddenFood))
   assert.equal(await photoVisibility(hiddenPhoto), true)
   check(await guest.storage.from('photos').download(hiddenPhoto))
   await assertOldPhotoUrlDenied()
@@ -614,6 +659,11 @@ try{
   assert.equal((await client(anon).auth.signInWithPassword(credentials)).error?.code, 'user_banned')
   assert.ok((await client(anon).auth.refreshSession({ refresh_token: oldSession.refresh_token })).error)
   assert.equal(Number(check(await visibilityVersion())), versionBeforeBan + 1)
+  const catalogAfterBan = await catalogSnapshot()
+  assert.equal(catalogAfterBan.visibilityRevision, String(versionBeforeBan + 1))
+  assert.ok(!catalogAfterBan.canteens.some(row => row.id === adminCanteen))
+  assert.ok(!catalogAfterBan.foods.some(row => row.id === hiddenFood))
+  assert.equal(catalogAfterBan.canteens.find(row => row.id === moderatedCanteen).primary_photo_author, null)
   await Promise.all([assertVisibility(guest, false), assertVisibility(a.client, false), assertVisibility(b.client, true)])
   assert.ok((await inbox(a.client)).every(row => row.actor_id !== moderator.id), 'Banned actors are hidden from a student notification inbox')
   assert.equal(await photoVisibility(hiddenPhoto), false)
@@ -628,6 +678,10 @@ try{
   assert.equal(check(await accessStatus(stale)), 'signed_out', 'Unbanning never restores a revoked token')
   assert.equal((await stale.from('notifications').select('id')).error?.code, 'PT401')
   assert.equal(Number(check(await visibilityVersion())), versionBeforeBan + 2)
+  const catalogAfterUnban = await catalogSnapshot()
+  assert.equal(catalogAfterUnban.visibilityRevision, String(versionBeforeBan + 2))
+  assert.ok(catalogAfterUnban.canteens.some(row => row.id === adminCanteen))
+  assert.ok(catalogAfterUnban.foods.some(row => row.id === hiddenFood))
   await assertVisibility(guest, true)
   assert.equal(await photoVisibility(hiddenPhoto), true)
   check(await guest.storage.from('photos').download(hiddenPhoto))
