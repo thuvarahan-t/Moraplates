@@ -1,22 +1,44 @@
-/* MoraPlates service worker: makes the app installable and keeps the shell working on weak campus Wi-Fi.
-   - Page navigations: network first, cached app shell when offline (the SPA router takes it from there).
-   - Built assets (/assets/*, hashed by Vite) and icons: cache first, they never change under the same name.
-   - Google Fonts: stale-while-revalidate.
-   - Supabase (data, auth, photos) and every other request: untouched, always live. */
-const VERSION = 'v7'
-const SHELL = `moraplates-shell-${VERSION}`
-const STATIC = `moraplates-static-${VERSION}`
-const FONTS = `moraplates-fonts-${VERSION}`
-const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
+// Vite injects the build ID and its emitted files. API and remote requests use the network.
+const BUILD = /* @moraplates-build */ null
+const SHELL = `moraplates-shell-${BUILD?.id}`
+const ASSETS = new Set(BUILD?.assets)
+const PRECACHE = new Set(BUILD?.boot)
+
+function matchesAssetType(path, response) {
+  if (!response.ok || response.redirected) return false
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  if (path === '/') return type === 'text/html'
+  if (path.endsWith('.webmanifest')) return type === 'application/manifest+json' || type === 'application/json'
+  if (/\.[cm]?js$/.test(path)) return /^(?:text|application)\/(?:x-)?(?:javascript|ecmascript)$/.test(type)
+  if (path.endsWith('.css')) return type === 'text/css'
+  if (/\.(?:png|svg|webp|ico|jpe?g|avif|gif)$/.test(path)) return type?.startsWith('image/')
+  if (/\.woff2?$/.test(path)) return type?.startsWith('font/') || type === 'application/font-woff'
+  return false
+}
+
+async function installShell() {
+  const cache = await caches.open(SHELL)
+  try {
+    const files = await Promise.all([...PRECACHE].map(async path => {
+      const response = await fetch(path, { cache: ASSETS.has(path) ? 'default' : 'reload' })
+      if (!matchesAssetType(path, response)) throw new Error(`Invalid precache response for ${path}`)
+      if (path === '/' && !(await response.clone().text()).includes(BUILD.id)) throw new Error('App shell build changed during installation')
+      return [path, response]
+    }))
+    for (const [path, response] of files) await cache.put(path, response)
+  } catch (error) {
+    await caches.delete(SHELL)
+    throw error
+  }
+}
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL).then(c => c.addAll(PRECACHE)))
+  if (BUILD) event.waitUntil(installShell())
 })
 
 self.addEventListener('activate', event => {
-  const keep = new Set([SHELL, STATIC, FONTS])
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith('moraplates-') && !keep.has(key)) await caches.delete(key)
+    for (const key of await caches.keys()) if (key.startsWith('moraplates-') && key !== SHELL) await caches.delete(key)
     await self.clients.claim()
   })())
 })
@@ -63,47 +85,41 @@ self.addEventListener('notificationclick', event => {
   })())
 })
 
-async function networkFirstPage(request) {
-  const cache = await caches.open(SHELL)
+async function networkFirst(request, fallbackPath) {
   try {
-    const res = await fetch(request)
-    if (res.ok) cache.put('/index.html', res.clone())
-    return res
+    return await fetch(request)
   } catch {
-    return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error()
+    const cache = await caches.open(SHELL).catch(() => null)
+    const fallback = await cache?.match(fallbackPath).catch(() => undefined)
+    return fallback ?? Response.error()
   }
 }
 
-async function cacheFirst(request, name) {
-  const cache = await caches.open(name)
-  const hit = await cache.match(request)
-  if (hit) return hit
-  const res = await fetch(request)
-  if (res.ok) cache.put(request, res.clone())
-  return res
-}
-
-async function staleWhileRevalidate(request, name) {
-  const cache = await caches.open(name)
-  const hit = await cache.match(request)
-  const fresh = fetch(request).then(res => {
-    if (res.ok || res.type === 'opaque') cache.put(request, res.clone())
-    return res
-  }).catch(() => hit)
-  return hit || fresh
+function cacheFirstAsset(event, path) {
+  const result = (async () => {
+    const cache = await caches.open(SHELL).catch(() => null)
+    const hit = await cache?.match(path).catch(() => undefined)
+    if (hit) return { response: hit }
+    const response = await fetch(event.request)
+    const saved = cache && matchesAssetType(path, response)
+      ? cache.put(path, response.clone()) : undefined
+    return { response, saved }
+  })()
+  event.respondWith(result.then(({ response }) => response))
+  event.waitUntil(result.then(({ saved }) => saved).catch(() => {}))
 }
 
 self.addEventListener('fetch', event => {
   const { request } = event
-  if (request.method !== 'GET') return
+  if (!BUILD || request.method !== 'GET') return
   const url = new URL(request.url)
+  if (url.origin !== self.location.origin || /^\/api(?:\/|$)/.test(url.pathname)) return
 
-  if (url.origin === self.location.origin) {
-    if (request.mode === 'navigate') return event.respondWith(networkFirstPage(request))
-    if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname === '/favicon.svg')
-      return event.respondWith(cacheFirst(request, STATIC))
-    return
+  if (ASSETS.has(url.pathname) || (url.pathname !== '/' && PRECACHE.has(url.pathname))) {
+    if (url.search || request.headers.has('range') || request.headers.has('authorization')) return
+    if (ASSETS.has(url.pathname)) cacheFirstAsset(event, url.pathname)
+    else event.respondWith(networkFirst(request, url.pathname))
+  } else if (request.mode === 'navigate' && !url.pathname.startsWith('/assets/')) {
+    event.respondWith(networkFirst(request, '/'))
   }
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com')
-    return event.respondWith(staleWhileRevalidate(request, FONTS))
 })

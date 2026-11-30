@@ -34,15 +34,20 @@ export function registerPWA() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   addEventListener('load', async () => {
     try {
-      const reg = await navigator.serviceWorker.register('/sw.js')
+      const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
       const offer = w => { state.updateReady = w; emit() }
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting)
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing
-        w?.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w)
-        })
-      })
+      const watchInstallation = () => {
+        const worker = reg.installing
+        if (!worker) return
+        const offerWhenReady = () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) offer(worker)
+        }
+        worker.addEventListener('statechange', offerWhenReady)
+        offerWhenReady()
+      }
+      reg.addEventListener('updatefound', watchInstallation)
+      watchInstallation()
       // Check for a new build when the person comes back to the app.
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}) })
     } catch { /* installability is a bonus; the site works without it */ }

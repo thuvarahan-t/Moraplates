@@ -41,8 +41,14 @@ test('Cloudflare Worker serves API routes separately from SPA assets', async () 
   assert.equal((await worker.fetch(request('/api/photo?path=../test.jpg'), bindings)).status, 400)
   assert.equal((await worker.fetch(request('/api/unknown'), bindings)).status, 404)
 
+  for (const [path, options] of [['/assets/missing.js'], ['/assets/missing.js', { headers: { 'Sec-Fetch-Mode': 'navigate' } }], ['/sw.js']]) {
+    const missing = await worker.fetch(request(path, options), bindings)
+    assert.equal(missing.status, 404)
+    assert.equal(missing.headers.get('cache-control'), 'no-store')
+  }
+
   assert.equal(await (await worker.fetch(request('/canteens/it'), bindings)).text(), 'app shell')
-  assert.deepEqual(delegated, ['/canteens/it'])
+  assert.deepEqual(delegated, ['/'])
 })
 
 test('Helena accepts streamed Fetch bodies and rejects bytes over the request cap before auth', async () => {

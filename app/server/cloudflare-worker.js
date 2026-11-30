@@ -2,10 +2,12 @@ import { createAssistantFetchHandler } from './assistant-handler.js'
 import { createPhotoRedirectFetchHandler } from './photo-redirect.js'
 
 const handlersByEnv = new WeakMap()
+const noStore = { 'Cache-Control': 'no-store' }
 
 export default {
   fetch(request, env) {
-    const { pathname } = new URL(request.url)
+    const url = new URL(request.url)
+    const { pathname } = url
     if (pathname === '/api/ask' || pathname === '/api/photo') {
       let handlers = handlersByEnv.get(env)
       if (!handlers) {
@@ -18,8 +20,14 @@ export default {
       return handlers[pathname](request)
     }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
-      return Response.json({ error: 'Route not found.' }, { status: 404 })
+      return Response.json({ error: 'Route not found.' }, { status: 404, headers: noStore })
     }
-    return env.ASSETS.fetch(request)
+    // Existing files bypass the Worker. Only unmatched app routes receive the SPA shell.
+    if ((request.method !== 'GET' && request.method !== 'HEAD') || pathname.startsWith('/assets/')
+      || pathname.startsWith('/icons/') || pathname === '/sw.js' || pathname === '/manifest.webmanifest'
+      || pathname === '/favicon.svg') {
+      return new Response(null, { status: 404, headers: noStore })
+    }
+    return env.ASSETS.fetch(new Request(new URL('/', url), request))
   },
 }
