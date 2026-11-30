@@ -4,6 +4,10 @@
   "main": "./server/cloudflare-worker.js",
   "compatibility_date": "2026-11-30",
   "workers_dev": true,
+  "preview_urls": true,
+  "routes": [
+    { "pattern": "moraplates.live", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
