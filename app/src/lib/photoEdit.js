@@ -1,7 +1,7 @@
 // Photo editor engine: geometry (rotate, flip, straighten, crop) and the "look" (filters + adjustments).
 // Preview and export run the same pixel code, so what you see is exactly what gets uploaded.
 // No canvas `filter` API is used: Safari support is patchy, and warmth/vignette/fade aren't CSS filters anyway.
-import { cropRect, decodePhoto, jpegBlob } from './crop.js'
+import { cropRect, decodePhoto, encodePhoto } from './crop.js'
 
 /** Adjustment sliders, each -100..100 in the UI and -1..1 here. */
 export const ADJUSTMENTS = [
@@ -161,13 +161,13 @@ export const defaultEdit = fixedAspect => ({
   preset: 'none', strength: 1, adjust: NO_ADJUST,
 })
 
-/** Renders a photo with an edit state (default: as taken, centre-cropped to `fixedAspect`) to an upload-ready JPEG. */
+/** Renders a photo with an edit state (default: as taken, centre-cropped to `fixedAspect`) to an upload-ready WebP/JPEG. */
 export async function exportPhoto(file, { fixedAspect, max = 1600, edit } = {}) {
   const e = edit ?? defaultEdit(fixedAspect)
   const img = await decodePhoto(file)
   const base = makeBase(img, e.quarter)
   const out = document.createElement('canvas')
   renderEdit(out, base, e, mixLook(e.preset, e.strength, e.adjust), max)
-  const blob = await jpegBlob(out)
-  return new File([blob], 'photo.jpg', { type: 'image/jpeg' })
+  img.close?.()
+  return encodePhoto(out)
 }

@@ -1,5 +1,5 @@
 import { supabase, supabaseUrl } from './supabase'
-import { decodePhoto, drawCrop, jpegBlob } from './crop'
+import { decodePhoto, drawCrop, encodePhoto, isProcessed, photoSize } from './crop'
 
 const photoEndpoint = supabase ? `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/photo` : null
 
@@ -11,18 +11,25 @@ export function publishedPhotoPath(src) {
   return new URL(src).searchParams.get('path')
 }
 
-/** Shrinks a phone photo to at most `max` px on its long side, as JPEG, so uploads stay well under 5 MB. */
-export async function compressImage(file, max = 1600, quality = 0.85) {
-  const img=await decodePhoto(file)
-  const c=document.createElement('canvas')
-  drawCrop(c,img,{x:0,y:0,width:img.naturalWidth,height:img.naturalHeight},max)
-  return jpegBlob(c,quality)
+/** Shrinks any phone photo to at most `max` px on its long side as WebP/JPEG. Already-processed photos pass straight through. */
+export async function compressImage(file, max = 1600) {
+  if (isProcessed(file, max)) return file
+  const img = await decodePhoto(file)
+  const { width, height } = photoSize(img)
+  const c = document.createElement('canvas')
+  drawCrop(c, img, { x: 0, y: 0, width, height }, max)
+  img.close?.()
+  return encodePhoto(c)
 }
+
+// Must match the storage bucket's allowed types.
+const EXTENSIONS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }
 
 /** Uploads into the student's own folder (required by the storage policy). Returns the path. */
 export async function uploadPhoto(userId, blob) {
-  const path = `${userId}/${crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0' })
+  const type = EXTENSIONS[blob.type] ? blob.type : 'image/jpeg'
+  const path = `${userId}/${crypto.randomUUID()}.${EXTENSIONS[type]}`
+  const { error } = await supabase.storage.from('photos').upload(path, blob, { contentType: type, cacheControl: '0' })
   if (error) throw error
   return path
 }

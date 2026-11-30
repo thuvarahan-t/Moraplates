@@ -3,7 +3,7 @@ import {
   Aperture, CloudFog, Contrast, Crop, Droplet, Eye, FlipHorizontal2, Image as ImageIcon, Pencil, RectangleHorizontal,
   RectangleVertical, RotateCcw, RotateCw, SlidersHorizontal, Sparkles, Square, Sun, Thermometer, WandSparkles,
 } from 'lucide-react'
-import { decodePhoto, jpegBlob } from '../lib/crop'
+import { decodePhoto, encodePhoto } from '../lib/crop'
 import { ADJUSTMENTS, NO_ADJUST, PRESETS, applyLook, autoAdjust, defaultEdit, frameFor, isNeutral, makeBase, mixLook, renderEdit } from '../lib/photoEdit'
 
 const RATIOS = [
@@ -168,8 +168,7 @@ export default function CropPhoto({ file, onDone, onCancel, fixedAspect, max = 1
     try {
       const out = document.createElement('canvas')
       renderEdit(out, base, geo, look, max)
-      const blob = await jpegBlob(out)
-      onDone(new File([blob], 'photo.jpg', { type: 'image/jpeg' }), { quarter, ...geo, preset, strength, adjust })
+      onDone(await encodePhoto(out), { quarter, ...geo, preset, strength, adjust })
     } catch (e) { setError(e.message); setBusy(false) }
   }
 
