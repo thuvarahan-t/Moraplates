@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
 import { fetchCatalog, fetchPlatesToday } from './api'
@@ -12,8 +13,9 @@ const EMPTY = { canteens: [], foods: [] }
 const SAMPLE = { canteens: SAMPLE_CANTEENS, foods: SAMPLE_FOODS }
 
 export function useCatalogData() {
+  const { session } = useAuth()
   const { cache } = usePost()
-  return useQuery(CATALOG_KEY, () => fetchCatalog(cache), {
+  return useQuery(CATALOG_KEY, () => fetchCatalog(session?.user?.id, cache), {
     enabled: !!supabase,
     initialData: supabase ? undefined : SAMPLE,
     expiresAt: data => data.expiresAt,

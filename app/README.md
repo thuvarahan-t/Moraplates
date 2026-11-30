@@ -117,3 +117,12 @@ npx wrangler deploy
 On the first deploy, pass `--secrets-file` with a private JSON file containing only `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `GEMINI_API_KEY`. Cloudflare carries these settings into later deployments. Keep the Gemini key out of the Vite build and Git.
 
 Verify the deployment on its `workers.dev` URL before attaching `moraplates.live` as a Worker Custom Domain. At the custom domain, verify the home page, a deep link, the sign-in page, a published photo, and `/api/ask`.
+
+### Verify and enable the public catalog cache
+
+Deploy the catalog migration to a disposable Supabase project and configure a staging Worker with that project's publishable settings in the build and Worker. Keep `PUBLIC_CATALOG_CACHE=off` for the initial comparison. Enable `helena` next, then `all` for the guest catalog endpoint. Build the guest canary with `VITE_PUBLIC_CATALOG_CACHE=1`. `helena` and `all` both keep Helena's live session and access checks. The build setting applies only to guest catalog reads.
+
+- Verify a hashed `/assets/` file returns `immutable`, `/sw.js` and deep-link HTML revalidate, and `/assets/missing.js` returns `404`. In Chromium, install the shell, open Home offline, then take a second build's update. Confirm push navigation and direct links still work.
+- On the staging hostname, read `GET /api/catalog` twice from the same connection within 30 seconds. Expect `Cache-Control: no-store` and `Server-Timing: catalog` with `miss` then `hit`. A second request should avoid the aggregate snapshot query. Commit a price change and check that the next request is a `miss` with the new price. Repeat for close and reopen reports and catalog moderation. The same timing metric is returned for Helena's catalog reads.
+- Compare off, `helena`, and `all` with the same throttled mobile profile, fixture data and region. Record initial gzip JS, cold and warm catalog p95, aggregate query calls and total execution time in Supabase, and Worker errors. Target an initial gzip JS decrease of at least 25%. Promote the cache after the warm path improves and cold latency stays within 10% of the uncached path. Confirm the custom domain through multiple DNS resolvers before promotion.
+- Set the Worker variable back to `off` and deploy the setting to return to live reads. An older or opted-in guest build will use Supabase if the route is unavailable or the projects differ. The migration can remain deployed during rollback.
