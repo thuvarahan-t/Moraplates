@@ -1,25 +1,65 @@
 import { createAssistantFetchHandler } from './assistant-handler.js'
 import { createPhotoRedirectFetchHandler } from './photo-redirect.js'
+import { createPublicCatalogReader } from './public-catalog.js'
 
 const handlersByEnv = new WeakMap()
 const noStore = { 'Cache-Control': 'no-store' }
 
+function createHandlers(env) {
+  const readCatalog = createPublicCatalogReader(env)
+  const mode = env.PUBLIC_CATALOG_CACHE
+  const loadCatalog = async ({ request, ctx, timing }) => {
+    const start = Date.now()
+    const result = await readCatalog({
+      origin: new URL(request.url).origin,
+      cache: globalThis.caches?.default,
+      waitUntil: ctx ? promise => ctx.waitUntil(promise) : undefined,
+    })
+    timing.value = `catalog;dur=${Date.now() - start};desc="${result.outcome}"`
+    return result
+  }
+  const ask = createAssistantFetchHandler(env, {
+    loadCatalog: mode === 'helena' || mode === 'all'
+      ? async context => (await loadCatalog(context)).snapshot
+      : undefined,
+  })
+  return {
+    '/api/ask': async (request, ctx) => {
+      const timing = {}
+      const response = await ask(request, { request, ctx, timing })
+      if (timing.value) response.headers.set('Server-Timing', timing.value)
+      return response
+    },
+    '/api/photo': createPhotoRedirectFetchHandler(env),
+    '/api/catalog': async (request, ctx) => {
+      if (mode !== 'all') return Response.json({ error: 'Route not found.' }, { status: 404, headers: noStore })
+      if (request.method !== 'GET') {
+        return Response.json({ error: 'Use GET for the catalog.' }, { status: 405, headers: { ...noStore, Allow: 'GET' } })
+      }
+      const timing = {}
+      const { snapshot, ttlMs, projectUrl } = await loadCatalog({ request, ctx, timing })
+      const headers = { ...noStore, 'Server-Timing': timing.value }
+      if (!snapshot || ttlMs <= 0) {
+        return Response.json({ error: 'Catalog temporarily unavailable.' }, { status: 503, headers })
+      }
+      return Response.json({
+        canteens: snapshot.canteens, foods: snapshot.foods, observedAt: snapshot.observedAt, ttlMs, projectUrl,
+      }, { headers })
+    },
+  }
+}
+
 export default {
-  fetch(request, env) {
+  fetch(request, env, ctx) {
     const url = new URL(request.url)
     const { pathname } = url
-    if (pathname === '/api/ask' || pathname === '/api/photo') {
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
       let handlers = handlersByEnv.get(env)
       if (!handlers) {
-        handlers = {
-          '/api/ask': createAssistantFetchHandler(env),
-          '/api/photo': createPhotoRedirectFetchHandler(env),
-        }
+        handlers = createHandlers(env)
         handlersByEnv.set(env, handlers)
       }
-      return handlers[pathname](request)
-    }
-    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      if (Object.hasOwn(handlers, pathname)) return handlers[pathname](request, ctx)
       return Response.json({ error: 'Route not found.' }, { status: 404, headers: noStore })
     }
     // Existing files bypass the Worker. Only unmatched app routes receive the SPA shell.

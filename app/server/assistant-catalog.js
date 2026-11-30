@@ -64,8 +64,8 @@ function toFood(row) {
   }
 }
 
-/** Read the public views using a narrow projection and the same Colombo status logic as the app. */
-export async function loadAssistantCatalog({ url, anonKey, fetchImpl = fetch, now = new Date() }) {
+/** Read the public views using a narrow projection. Older databases can omit newer status fields. */
+export async function loadAssistantCatalog({ url, anonKey, fetchImpl = fetch, now }) {
   const signal = AbortSignal.timeout(6_000)
   const base = new URL('rest/v1/', `${url.replace(/\/+$/, '')}/`)
   const fetchRows = (view, columns, limit) => {
@@ -97,6 +97,11 @@ export async function loadAssistantCatalog({ url, anonKey, fetchImpl = fetch, no
   }
 
   const [canteenRows, foodRows] = await Promise.all([readCanteens(), readFoods()])
+  return formatAssistantCatalog({ canteens: canteenRows, foods: foodRows }, now)
+}
+
+/** Calculate opening status when answering, even when the underlying rows came from a cache. */
+export function formatAssistantCatalog({ canteens: canteenRows, foods: foodRows }, now = new Date()) {
   if (!Array.isArray(canteenRows) || !Array.isArray(foodRows)) throw new Error('Could not read the canteen catalog')
   const observedAt = new Date(now)
   const canteens = canteenRows.slice(0, MAX_CANTEENS).map(row => toCanteen(row, observedAt.getTime()))

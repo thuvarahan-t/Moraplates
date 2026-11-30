@@ -1,4 +1,4 @@
-import { loadAssistantCatalog } from './assistant-catalog.js'
+import { formatAssistantCatalog, loadAssistantCatalog } from './assistant-catalog.js'
 import { askAssistantModel, greetAssistant } from './assistant-model.js'
 import { stripContactDetails } from './assistant-context.js'
 
@@ -68,7 +68,7 @@ function cleanHistory(history) {
   })
 }
 
-function createAssistant(env, { fetchImpl = fetch } = {}) {
+function createAssistant(env, { fetchImpl = fetch, loadCatalog } = {}) {
   const apiKey = env.GEMINI_API_KEY?.trim()
   const url = env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '')
   const anonKey = env.VITE_SUPABASE_ANON_KEY?.trim()
@@ -85,7 +85,7 @@ function createAssistant(env, { fetchImpl = fetch } = {}) {
     return true
   }
 
-  return async ({ method, getHeader, body, readChunks }) => {
+  return async ({ method, getHeader, body, readChunks, catalogContext }) => {
     if (method !== 'POST') {
       return reply(405, { error: 'Use POST for questions.', code: 'invalid_question' }, { Allow: 'POST' })
     }
@@ -108,7 +108,8 @@ function createAssistant(env, { fetchImpl = fetch } = {}) {
       if (!reserveRequest(userId)) {
         return reply(429, { error: 'The kitchen is busy. Try again in a minute.', code: 'rate_limited' })
       }
-      const catalog = await loadAssistantCatalog({ url, anonKey, fetchImpl })
+      const snapshot = await loadCatalog?.(catalogContext)
+      const catalog = snapshot ? formatAssistantCatalog(snapshot) : await loadAssistantCatalog({ url, anonKey, fetchImpl })
       const answer = await askAssistantModel({
         apiKey, question: stripContactDetails(question), history: cleanHistory(chat.history), context: chat.context, catalog, fetchImpl,
       })
@@ -139,11 +140,12 @@ export function createAssistantHandler(env, options) {
 
 export function createAssistantFetchHandler(env, options) {
   const ask = createAssistant(env, options)
-  return async request => {
+  return async (request, catalogContext) => {
     const { status, headers, body } = await ask({
       method: request.method,
       getHeader: name => request.headers.get(name),
       readChunks: () => request.body?.values({ preventCancel: true }) ?? [],
+      catalogContext,
     })
     return new Response(body, { status, headers })
   }
