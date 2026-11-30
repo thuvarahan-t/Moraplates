@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../lib/auth'
+import { publishedPhotoPath } from '../lib/photos'
 import { supabase } from '../lib/supabase'
 
 /** The public URL works for visible photos. Storage authorizes private moderation previews. */
@@ -10,8 +11,8 @@ export default function ContentPhoto({ src, ...props }) {
   const [preview, setPreview] = useState(null)
 
   useEffect(() => {
-    if (!viewerId || failedSrc !== src || !src?.startsWith('/api/photo?')) return
-    const path = new URLSearchParams(src.slice(src.indexOf('?') + 1)).get('path')
+    if (!viewerId || failedSrc !== src) return
+    const path = publishedPhotoPath(src)
     if (!path) return
     let live = true
     let url

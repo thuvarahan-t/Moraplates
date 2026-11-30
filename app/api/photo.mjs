@@ -1,3 +1,3 @@
-import { createPhotoHandler } from '../server/photo-handler.js'
+import { createPhotoRedirect } from '../server/photo-redirect.js'
 
-export default createPhotoHandler(process.env)
+export default createPhotoRedirect(process.env)

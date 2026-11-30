@@ -84,7 +84,7 @@ test('canteen reports require a photo and show as distinct feed cards', async ({
     return canvas.toDataURL('image/png').split(',')[1]
   })
   const photo = Buffer.from(photoData, 'base64')
-  await page.route('**/api/photo?path=*', route => route.fulfill({ contentType: 'image/png', body: photo }))
+  await page.route(`${supabaseUrl}/functions/v1/photo?path=*`, route => route.fulfill({ contentType: 'image/png', body: photo }))
 
   const openReport = page.getByRole('button', { name: 'Report an issue', exact: true })
   const typeSelect = page.getByRole('combobox', { name: /^Report type/ })
@@ -125,7 +125,7 @@ test('canteen reports require a photo and show as distinct feed cards', async ({
     await expect(card.getByText(canteen.name, { exact: true })).toBeVisible()
     const path = encodeURIComponent(submitted[index].photo_path)
     const image = card.getByRole('img', { name: `${title} photo`, exact: true })
-    await expect(image).toHaveAttribute('src', `/api/photo?path=${path}`)
+    await expect(image).toHaveAttribute('src', `${supabaseUrl}/functions/v1/photo?path=${path}`)
     await image.scrollIntoViewIfNeeded()
     await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBe(120)
     await expect(card.locator('.post-food')).toHaveCount(0)

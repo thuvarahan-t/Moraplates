@@ -2,14 +2,14 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createAssistantHandler } from './server/assistant-handler.js'
-import { createPhotoHandler } from './server/photo-handler.js'
+import { createPhotoRedirect } from './server/photo-redirect.js'
 
 const envDirectory = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDirectory, '')
   const ask = createAssistantHandler(env)
-  const photo = createPhotoHandler(env)
+  const photo = createPhotoRedirect(env)
   const mount = server => {
     server.middlewares.use((request, response, next) => {
       const path = request.url?.split('?')[0]
