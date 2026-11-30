@@ -328,9 +328,7 @@ export async function deleteCanteenPhoto(photo) {
   need()
   const rows = check(await supabase.from('canteen_photos').delete().eq('id', photo.id).select('id'))
   if (!rows.length) throw new Error('Photo not found or not yours.')
-  const { error } = await supabase.storage.from('photos').remove([photo.path])
-  if (error) console.warn('Photo row deleted but file remains:', error.message)
-  return !error
+  return removePostPhoto(photo.path)
 }
 
 // ---------------------------------------------------------------- top + profile
@@ -405,7 +403,7 @@ export async function updateAvatar(userId, file, oldPath) {
   const path = await uploadPhoto(userId, await compressImage(file, 600))
   try { check(await supabase.from('profiles').update({ avatar_path: path }).eq('id', userId).select('id').single()) }
   catch (e) { await supabase.storage.from('photos').remove([path]); throw e }
-  if (oldPath) await supabase.storage.from('photos').remove([oldPath])
+  if (oldPath) await removePostPhoto(oldPath)
 }
 
 export async function updateProfile(userId, { fullName, faculty, batch }) {
