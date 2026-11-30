@@ -1,11 +1,13 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
-import PostDialog from '../components/PostDialog'
+import { createContext, lazy, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import Loader from '../components/Loader'
 import { createQueryCache } from '../data/queryCache'
 import { friendly, setProfileFollow } from '../data/queries'
 import { useAuth } from './auth'
 import { useContentVisibility } from './useContentVisibility'
 import { useFx } from './fx'
+import { ChunkBoundary, loadChunk } from './lazyChunk'
 
+const PostDialog = lazy(() => loadChunk(() => import('../components/PostDialog')))
 const PostContext = createContext(null)
 const noFollowChanges = new Map()
 
@@ -84,7 +86,9 @@ export function PostProvider({ children }) {
   return (
     <PostContext.Provider value={value}>
       {children}
-      {request && <PostDialog request={request} onClose={close} onPosted={posted} />}
+      {request && <ChunkBoundary fallback={<Loader label="Loading post editor" />} onCancel={close}>
+        <PostDialog request={request} onClose={close} onPosted={posted} />
+      </ChunkBoundary>}
     </PostContext.Provider>
   )
 }

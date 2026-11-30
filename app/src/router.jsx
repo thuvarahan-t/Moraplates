@@ -1,16 +1,20 @@
+import { lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
+import { loadChunk } from './lib/lazyChunk'
 import Layout from './Layout'
 import Home from './pages/Home'
-import Welcome from './pages/Welcome'
-import Canteens from './pages/Canteens'
-import Canteen from './pages/Canteen'
-import AddCanteen from './pages/AddCanteen'
-import FoodPosts from './pages/FoodPosts'
-import Top from './pages/Top'
-import Profile, { UserProfile } from './pages/Profile'
-import PeoplePage from './pages/PeoplePage'
-import PostDetail from './pages/PostDetail'
-import Admin from './pages/Admin'
+
+const Welcome = lazy(() => loadChunk(() => import('./pages/Welcome')))
+const Canteens = lazy(() => loadChunk(() => import('./pages/Canteens')))
+const Canteen = lazy(() => loadChunk(() => import('./pages/Canteen')))
+const AddCanteen = lazy(() => loadChunk(() => import('./pages/AddCanteen')))
+const FoodPosts = lazy(() => loadChunk(() => import('./pages/FoodPosts')))
+const Top = lazy(() => loadChunk(() => import('./pages/Top')))
+const Profile = lazy(() => loadChunk(() => import('./pages/Profile')))
+const UserProfile = lazy(() => loadChunk(() => import('./pages/Profile')).then(module => ({ default: module.UserProfile })))
+const PeoplePage = lazy(() => loadChunk(() => import('./pages/PeoplePage')))
+const PostDetail = lazy(() => loadChunk(() => import('./pages/PostDetail')))
+const Admin = lazy(() => loadChunk(() => import('./pages/Admin')))
 
 export const router = createBrowserRouter([
   {

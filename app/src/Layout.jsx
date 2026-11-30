@@ -1,9 +1,10 @@
-import { Fragment, useLayoutEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import Header from './components/Header'
 import BottomNav from './components/BottomNav'
 import { PostProvider } from './lib/post'
 import { useAuth } from './lib/auth'
+import { ChunkBoundary } from './lib/lazyChunk'
 import Loader from './components/Loader'
 import InstallPrompt from './components/InstallPrompt'
 import HelenaChat from './components/AskMoraPlates'
@@ -19,7 +20,9 @@ export default function Layout() {
     <PostProvider>
       <Header />
       {/* Keyed by path so each view remounts and replays its entrance animation. */}
-      <main>{ready ? <Fragment key={pathname}><Outlet context={firstName} /></Fragment> : <Loader />}</main>
+      <main>
+        {ready ? <ChunkBoundary key={pathname} fallback={<Loader />}><Outlet context={firstName} /></ChunkBoundary> : <Loader />}
+      </main>
       <BottomNav />
       <InstallPrompt />
       <HelenaChat key={session?.user?.id ?? 'guest'} ready={ready} visible={pathname !== '/welcome'}

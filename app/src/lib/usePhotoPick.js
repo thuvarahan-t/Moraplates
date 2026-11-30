@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { exportPhoto } from './photoEdit'
+import { loadChunk } from './lazyChunk'
 
 /**
  * A picked photo for a form. Choosing a file selects it straight away (as taken, centre-cropped only when the
@@ -26,6 +26,7 @@ export function usePhotoPick({ fixedAspect, max = 1600 } = {}) {
     if (!file) return
     setError(''); setProcessing(true); setEditing(false)
     try {
+      const { exportPhoto } = await loadChunk(() => import('./photoEdit'))
       const ready = await exportPhoto(file, { fixedAspect, max })
       setOriginal(file); setEdit(null); setPhoto(ready)
     } catch (e) {
