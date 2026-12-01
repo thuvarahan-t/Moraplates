@@ -4,6 +4,7 @@ import { photoUrl, uploadPhoto, compressImage } from '../lib/photos'
 import { isMissingSeenSchema, queryWithSeenFallback } from '../lib/optionalSchema'
 import { HOME_CANTEEN_PHOTO_LIMIT } from '../lib/food'
 import { BADGES, isVerifiedProfile } from '../lib/badges'
+import { CANTEEN_REPORT_TITLES } from '../lib/canteenReports'
 import { canteenExpiry, nextVoteWeek } from './freshness'
 import { QUERY_MAX_AGE } from './queryCache'
 import { CATALOG_KEY, MY_VOTE_KEY, STANDINGS_KEY } from './readKeys'
@@ -155,13 +156,15 @@ const postWriteRejected = result => result.status >= 400 && result.status < 500 
 
 export async function createCanteenReport(userId, { canteenId, reportType, caption, photo }) {
   need()
-  if (reportType !== 'crowd' && reportType !== 'food_issue') throw new Error('Choose a report type.')
+  if (!Object.hasOwn(CANTEEN_REPORT_TITLES, reportType)) throw new Error('Choose a report type.')
+  const details = caption?.trim() ?? ''
+  if (reportType === 'other' && !details) throw new Error('Describe the issue before posting.')
   if (!photo?.size) throw new Error('Attach a photo to submit your report.')
   const photoPath = await uploadPhoto(userId, photo)
   const result = await supabase.from('posts').insert({
     canteen_id: canteenId,
     report_type: reportType,
-    caption: caption?.trim() ?? '',
+    caption: details,
     photo_path: photoPath,
   })
   if (result.error) {

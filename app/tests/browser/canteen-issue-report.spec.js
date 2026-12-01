@@ -90,16 +90,27 @@ test('canteen reports require a photo and show as distinct feed cards', async ({
   const typeSelect = page.getByRole('combobox', { name: /^Report type/ })
   const submit = page.getByRole('button', { name: 'Post report', exact: true })
   const reports = [
-    { type: 'crowd', title: 'Crowd report', details: 'The lunch queue reaches the entrance.' },
-    { type: 'food_issue', title: 'Food issue report', details: 'Found a worm in the rice.' },
+    { type: 'crowd', option: 'Crowded canteen', title: 'Crowd report', details: 'The lunch queue reaches the entrance.' },
+    { type: 'food_issue', option: 'Food issue', title: 'Food issue report', details: 'Found a worm in the rice.' },
+    { type: 'other', option: 'Other', title: 'Other issue report', details: 'The handwashing tap is broken.' },
   ]
 
-  for (const { type, details } of reports) {
+  for (const { type, option, details } of reports) {
     await openReport.click()
     await expect(page.getByRole('button', { name: 'Cancel report', exact: true })).toBeVisible()
-    await typeSelect.selectOption(type)
-    await page.getByLabel('Details (optional)', { exact: true }).fill(details)
+    await typeSelect.click()
+    await page.getByRole('listbox', { name: 'Report type' }).getByRole('option', { name: option, exact: true }).click()
+    const isOther = type === 'other'
+    const description = page.getByLabel(isOther ? 'Describe the issue (required)' : 'Details (optional)', { exact: true })
     const writeCount = submitted.length
+    if (isOther) {
+      await description.fill('   ')
+      await submit.click()
+      await expect(page.getByRole('form', { name: 'Report a canteen issue' }).getByRole('alert'))
+        .toHaveText('Describe the issue before posting.')
+      expect(submitted).toHaveLength(writeCount)
+    }
+    await description.fill(details)
     await submit.click()
     await expect(page.getByText('Attach a photo to submit your report.')).toBeVisible()
     expect(submitted).toHaveLength(writeCount)
@@ -118,7 +129,7 @@ test('canteen reports require a photo and show as distinct feed cards', async ({
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Feed', exact: true }).click()
   const feed = page.locator('#feed')
   const reportCards = feed.locator('article.canteen-report-post')
-  await expect(reportCards).toHaveCount(2)
+  await expect(reportCards).toHaveCount(reports.length)
   for (const [index, { title, details }] of reports.entries()) {
     const card = reportCards.filter({ has: page.getByRole('heading', { name: title, exact: true }) })
     await expect(card.getByText(details, { exact: true })).toBeVisible()
