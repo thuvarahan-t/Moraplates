@@ -162,6 +162,49 @@ test('a reply alert opens the matching comment thread', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/posts/${postId}$`))
 })
 
+test('a reply alert reloads a cached thread with its previous comments still visible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
+  const { rows } = await openFeed(page, userId)
+  const original = {
+    id: parentId, parent_id: null, user_id: userId, author: { full_name: 'Signed-in Student' },
+    body: 'Is this spicy?', created_at: rows[0].created_at,
+  }
+  const reply = {
+    id: replyId, parent_id: parentId, user_id: actorId, author: rows[0].actor,
+    body: 'Only a little.', created_at: rows[0].created_at,
+  }
+  let commentReads = 0
+  let deliverReply
+  const replyReady = new Promise(resolve => { deliverReply = resolve })
+  await page.route(url => url.origin === supabaseUrl && url.pathname === '/rest/v1/comments', async route => {
+    commentReads += 1
+    if (commentReads === 1) return route.fulfill({ json: [original] })
+    await replyReady
+    return route.fulfill({ json: [original, reply] })
+  })
+
+  const comments = page.getByRole('dialog', { name: 'Comments' })
+  await page.getByRole('button', { name: 'Comments', exact: true }).tap()
+  await expect(comments.getByText(original.body)).toBeVisible()
+  await comments.getByRole('button', { name: 'Close comments' }).tap()
+  expect(commentReads).toBe(1)
+
+  rows.unshift({ ...rows[0], id: 3, kind: 'reply', comment_id: replyId })
+  await page.clock.fastForward(15_000)
+  await page.locator('.notification-preview').tap()
+  try {
+    await expect(comments.getByText(original.body)).toBeVisible()
+    await expect.poll(() => commentReads).toBe(2)
+    await expect(comments.getByText(reply.body)).toHaveCount(0)
+  } finally {
+    deliverReply()
+  }
+  await expect(comments.getByText(reply.body)).toBeVisible()
+  await expect(comments.getByRole('button', { name: 'Hide replies' })).toHaveAttribute('aria-expanded', 'true')
+  expect(commentReads).toBe(2)
+})
+
 test('the visible app refreshes notifications when Realtime is unavailable', async ({ page }) => {
   await page.clock.install()
   await page.routeWebSocket(`${supabaseUrl.replace(/^https:/, 'wss:')}/realtime/v1/websocket**`, socket => socket.close())

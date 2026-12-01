@@ -127,6 +127,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
   const gate = useSignInGate()
   const input = useRef(null)
   const activeRow = useRef(null)
+  const checkedComment = useRef(null)
   const replyListId = useId()
   const commentsKey = queryKey('comments', postId)
   const { data: fetchedThread, error: loadError, loading, reload } = useQuery(commentsKey, () => fetchComments(postId))
@@ -144,6 +145,15 @@ function CommentThread({ postId, commentId, onCount, close }) {
     root.id === commentId || replies.some(({ comment }) => comment.id === commentId))
   const linkedRootId = linkedThread?.root.id
   const activeCommentId = replyTo?.comment.id ?? postedId ?? commentId
+
+  useEffect(() => {
+    if (!ready || !commentId || checkedComment.current === commentId) return
+    checkedComment.current = commentId
+    const cached = cache.fresh(commentsKey)
+    // A newly notified reply can be newer than a cached thread. A cold read already
+    // fetches the thread, so only revalidate when the current link would reuse the cache.
+    if (cached && !cache.pending(commentsKey) && !cached.list.some(comment => comment.id === commentId)) reload()
+  }, [ready, commentId, cache, commentsKey, reload])
 
   useEffect(() => {
     if (!loading) {
