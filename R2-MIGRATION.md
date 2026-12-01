@@ -5,6 +5,7 @@
 - [x] Back up the Supabase photos with original paths, checksums and source version fingerprints.
 - [x] Export the Supabase database and Auth records and verify the backup locally.
 - [x] Add the source version RPC and route photo delivery and social previews through the Worker.
+- [x] Verify the seed manifest locally and test the Worker and database changes.
 - [ ] Complete Cloudflare R2 activation and create the private Standard bucket `moraplates-photos`.
 - [ ] Copy the verified objects to R2 and compare their SHA-256 hashes after reading them back.
 - [ ] Apply `20261201190000_photo_source_version.sql` on the Supabase project.
@@ -19,5 +20,7 @@ Keep the bucket private, with its `r2.dev` URL off and no public custom domain. 
 ## Release and rollback
 
 Use the backup manifest to verify the seed before uploading. The seed script checks that the target bucket is private before copying. Apply the source version SQL before deploying the binding. Verify Worker responses and test source deletion in a disposable Supabase project. Keep the original objects for rollback.
+
+The seed preflight verified 79 files totaling 21,706,076 bytes. The production migration dry run listed only the source version RPC migration. The local Supabase integration suite and the Worker runtime smoke test passed, including revocation after a successful cached photo read.
 
 The prior Worker version uses the Supabase photo endpoint. With the R2 binding absent, the same-origin photo endpoint redirects to that endpoint. The frontend can also be built with `VITE_USE_WORKER_PHOTOS=0` for direct Supabase photo URLs. A Supabase API restriction can still affect login, live data and the photo visibility check.
