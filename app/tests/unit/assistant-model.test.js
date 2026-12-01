@@ -31,7 +31,7 @@ test('sends labels and short references to Gemini, then renders verified catalog
     const input = JSON.parse(body.input)
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions')
     assert.equal(request.headers['x-goog-api-key'], 'test-secret')
-    assert.equal(request.redirect, 'error')
+    assert.equal(request.redirect, 'manual')
     assert.equal(body.store, false)
     assert.equal(input.question, 'Is teh IT Canteen still open?')
     assert.equal(input.catalog.canteens[0].id, 'canteen-1')

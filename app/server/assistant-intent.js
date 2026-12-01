@@ -80,7 +80,9 @@ export async function interpretAssistantQuestion({ apiKey, question, history = [
         'Api-Revision': '2026-05-20',
         'x-goog-api-key': apiKey,
       },
-      redirect: 'error',
+      // The Worker's compatibility date supports manual redirects, which the
+      // non-success check rejects without forwarding the API key.
+      redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT),
       body: JSON.stringify({
         model: MODEL,
