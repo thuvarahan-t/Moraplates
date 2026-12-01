@@ -18,6 +18,8 @@ async function pruneSharedPhotos(cache) {
 async function receiveSharedPhoto(request) {
   const destination = new URL('/', self.location.origin)
   try {
+    const fetchSite = request.headers.get('Sec-Fetch-Site')
+    if (fetchSite === 'cross-site' || fetchSite === 'same-site') throw new Error('External form')
     const contentType = request.headers.get('Content-Type')
     if (!/^multipart\/form-data\s*;/i.test(contentType ?? '') || !request.body) throw new Error('Missing photo')
     let bytes = 0
@@ -81,7 +83,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key === SHARE_CACHE) await pruneSharedPhotos(await caches.open(key)).catch(() => {})
+      if (key === SHARE_CACHE) await caches.open(key).then(pruneSharedPhotos).catch(() => {})
       else if (key.startsWith('moraplates-') && key !== SHELL) await caches.delete(key)
     }
     await self.clients.claim()

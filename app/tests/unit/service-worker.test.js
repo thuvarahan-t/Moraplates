@@ -134,6 +134,18 @@ test('the gallery share rejects a non-photo without writing a file', async () =>
   assert.equal(build.buckets.size, 0)
 })
 
+test('a cross-site form cannot place a photo in the local inbox', async () => {
+  const build = worker('first', async () => assert.fail('Unexpected fetch'))
+  const body = new FormData()
+  body.append('photo', new File([Uint8Array.of(137, 80, 78, 71)], 'plate.png', { type: 'image/png' }))
+  const post = new Request(`${origin}/share-photo`, {
+    method: 'POST', headers: { 'Sec-Fetch-Site': 'cross-site' }, body,
+  })
+  const response = await build.dispatch('fetch', { url: post.url, method: post.method, headers: post.headers, body: post.body, mode: 'navigate' })
+  assert.equal(new URL(response.headers.get('location')).searchParams.get('shared-photo'), 'error')
+  assert.equal(build.buckets.size, 0)
+})
+
 test('the worker skips HTML fallbacks for chunks and rejects an incompatible shell during installation', async () => {
   let serveScript = false
   const build = worker('first', async () => serveScript ? script('valid') : html('Wrong release'))

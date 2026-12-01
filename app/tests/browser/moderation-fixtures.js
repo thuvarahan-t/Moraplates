@@ -5,13 +5,13 @@ import { createServer } from 'vite'
 export const supabaseUrl = 'https://moderation-test.invalid'
 export const moderatorId = 'caaa9dea-e70b-4ed9-90b4-caa3da753714'
 
-export async function startModerationTestServer({ publicCatalogCache = false } = {}) {
+export async function startModerationTestServer({ publicCatalogCache = false, plugins = [] } = {}) {
   const server = await createServer({
     root: fileURLToPath(new URL('../../', import.meta.url)),
     configFile: false,
     envFile: false,
     cacheDir: `.vite/moderation-browser-${process.pid}`,
-    plugins: [react()],
+    plugins: [react(), ...plugins],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('test-anon-key'),
