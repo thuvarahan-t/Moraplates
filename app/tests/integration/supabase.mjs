@@ -487,9 +487,11 @@ try{
   assert.ok((await a.client.from('posts').insert(reportPayload)).error, 'Reports require a photo')
   assert.ok((await a.client.from('posts').insert({ ...reportPayload, photo_path: a.id + '/' + randomUUID() + '.png' })).error,
     'Report photos must exist in Storage')
-  const otherPayload = { ...reportPayload, report_type: 'other', photo_path: otherPhoto }
+  const otherPayload = { ...reportPayload, report_type: 'food_issue', report_other: true, photo_path: otherPhoto }
   assert.equal((await a.client.from('posts').insert({ ...otherPayload, caption: ' \t ' })).error?.code, '23514')
-  assert.equal((await a.client.from('posts').insert({ ...otherPayload, report_type: 'unknown' })).error?.code, '23514')
+  assert.equal((await a.client.from('posts').insert({ ...otherPayload, report_type: 'crowd' })).error?.code, '23514')
+  assert.equal((await a.client.from('posts').insert({ ...otherPayload, report_type: 'other' })).error?.code, '23514',
+    'Older clients must continue receiving only the report types that they recognize')
   assert.ok((await a.client.from('posts').insert({ ...reportPayload, food_id: moderatedFood, rating: 'avoid', photo_path: crowdPhoto })).error,
     'Canteen reports cannot add plate ratings')
   const crowdReport = check(await a.client.from('posts').insert({ ...reportPayload, photo_path: crowdPhoto }).select('id').single()).id
@@ -499,11 +501,11 @@ try{
   const otherReport = check(await a.client.from('posts').insert({
     ...otherPayload, caption: 'The tap is broken',
   }).select('id').single()).id
-  assert.deepEqual(check(await guest.from('posts').select('canteen_id, report_type, food_id, rating, photo_path, caption')
-    .in('id', [crowdReport, foodIssueReport, otherReport]).order('report_type')), [
-    { canteen_id: moderatedCanteen, report_type: 'crowd', food_id: null, rating: null, photo_path: crowdPhoto, caption: reportPayload.caption },
-    { canteen_id: moderatedCanteen, report_type: 'food_issue', food_id: null, rating: null, photo_path: issuePhoto, caption: 'Problem with lunch' },
-    { canteen_id: moderatedCanteen, report_type: 'other', food_id: null, rating: null, photo_path: otherPhoto, caption: 'The tap is broken' },
+  assert.deepEqual(check(await guest.from('posts').select('canteen_id, report_type, report_other, food_id, rating, photo_path, caption')
+    .in('id', [crowdReport, foodIssueReport, otherReport]).order('report_type').order('report_other')), [
+    { canteen_id: moderatedCanteen, report_type: 'crowd', report_other: false, food_id: null, rating: null, photo_path: crowdPhoto, caption: reportPayload.caption },
+    { canteen_id: moderatedCanteen, report_type: 'food_issue', report_other: false, food_id: null, rating: null, photo_path: issuePhoto, caption: 'Problem with lunch' },
+    { canteen_id: moderatedCanteen, report_type: 'food_issue', report_other: true, food_id: null, rating: null, photo_path: otherPhoto, caption: 'The tap is broken' },
   ])
   check(await moderator.client.from('likes').insert({ post_id: crowdReport }))
   assert.deepEqual(await readPlateStats(), beforeReports)

@@ -75,8 +75,8 @@ export function friendly(e) {
 
 const POST_FIELDS = 'id, user_id, canteen_id, food_id, rating, caption, photo_path, created_at, author:profiles!posts_user_id_fkey(full_name, faculty, avatar_path), food:foods(name, price), likes(count), comments(count)'
 
-const isMissingReportType = error => ['42703', 'PGRST204'].includes(error?.code) && /\breport_type\b/i.test(error.message ?? '')
-const isMissingSideDishes = error => ['42703', 'PGRST204'].includes(error?.code) && /\bside_dishes\b/i.test(error.message ?? '')
+const isMissingPostColumn = (error, column) => ['42703', 'PGRST204'].includes(error?.code) &&
+  new RegExp(`\\b${column}\\b`, 'i').test(error.message ?? '')
 
 /** Latest posts with the viewer's likes. Author profile grids show plates. */
 export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId, before, unseen = false, withFollowing = false, limit = 60 } = {}) {
@@ -93,11 +93,13 @@ export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId
     return q
   }
   // Keep feed reads working while optional migrations are pending.
-  const optionalFields = new Set(['report_type', 'side_dishes'])
+  const optionalFields = new Set(['report_type', 'report_other', 'side_dishes'])
   const read = () => queryWithSeenFallback(includeSeen => query(includeSeen, optionalFields), !!viewerId && unseen)
   let result = await read()
-  while ((isMissingReportType(result.error) && optionalFields.delete('report_type')) ||
-    (isMissingSideDishes(result.error) && optionalFields.delete('side_dishes'))) {
+  while (result.error) {
+    const missing = [...optionalFields].find(column => isMissingPostColumn(result.error, column))
+    if (!missing) break
+    optionalFields.delete(missing)
     result = await read()
   }
   const rows = check(result)
@@ -118,7 +120,7 @@ export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId
     canteenId: r.canteen_id,
     foodId: r.food_id,
     sideDishes: r.side_dishes ?? [],
-    reportType: r.report_type ?? null,
+    reportType: r.report_other ? 'other' : r.report_type ?? null,
     rating: r.rating,
     caption: r.caption,
     photo: photoUrl(r.photo_path),
@@ -163,13 +165,16 @@ export async function createCanteenReport(userId, { canteenId, reportType, capti
   const photoPath = await uploadPhoto(userId, photo)
   const result = await supabase.from('posts').insert({
     canteen_id: canteenId,
-    report_type: reportType,
+    report_type: reportType === 'other' ? 'food_issue' : reportType,
+    ...(reportType === 'other' ? { report_other: true } : {}),
     caption: details,
     photo_path: photoPath,
   })
   if (result.error) {
     if (postWriteRejected(result)) await removePostPhoto(photoPath)
-    if (isMissingReportType(result.error)) throw new Error('Canteen reporting is unavailable right now.')
+    if (isMissingPostColumn(result.error, 'report_type') || isMissingPostColumn(result.error, 'report_other')) {
+      throw new Error('This type of canteen reporting is unavailable right now.')
+    }
     throw result.error
   }
 }
@@ -183,7 +188,7 @@ export async function createPlate(userId, { canteenId, foodId, rating, caption, 
   })
   if (!result.error) return
   if (postWriteRejected(result)) await removePostPhoto(photoPath)
-  if (isMissingSideDishes(result.error)) throw new Error('Side dishes are unavailable right now.')
+  if (isMissingPostColumn(result.error, 'side_dishes')) throw new Error('Side dishes are unavailable right now.')
   throw result.error
 }
 

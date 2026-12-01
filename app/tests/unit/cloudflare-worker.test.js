@@ -131,6 +131,17 @@ test('a post link expands to its own photo and escaped caption for an unfurl', a
   assert.equal(upstream.mock.callCount(), 1)
 })
 
+test('Other report previews use the marker without requiring a new report type', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(url.searchParams.get('select'), /\breport_other\b/)
+    return Response.json([{ report_type: 'food_issue', report_other: true, caption: 'The tap is broken' }])
+  })
+  const response = await worker.fetch(request('/posts/11111111-1111-4111-8111-111111111111'), {
+    ...env, ASSETS: shareAsset(),
+  })
+  assert.match(await response.text(), /og:title" content="Other issue report/)
+})
+
 test('canteen links prefer a selected public cover, then the public gallery', async t => {
   const owner = '11111111-1111-4111-8111-111111111111'
   const cover = `${owner}/cover.jpg`

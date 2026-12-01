@@ -21,7 +21,7 @@ Development branch `feat/post-and-canteen-improvements` starts at the restored p
 ## Implementation notes
 
 - A post keeps one main menu item. The optional **Add side dish** control accepts up to three names of 40 characters each. Side dishes belong to the plate, so menu prices and rating totals still describe the main item.
-- **Other** reuses the report description field and requires a description and photo. Existing crowded and food issue reports accept the same inputs as before.
+- **Other** reuses the report description field and requires a description and photo. The database keeps its legacy food issue type with a marker for updated clients, so older open or installed apps can render the same report.
 - The comment sheet reuses the session-scoped query cache and keeps the last loaded thread visible while refreshing. It groups visual viewport updates into one animation frame.
 - The composer shows **Terrible**, **Poor**, **Okay**, **Good**, and **Excellent** for 1–5 stars. It still uses the existing Avoid, Okay, and Super categories when saving and calculating totals.
 - Each account has its own new-post draft in the current browser. Small fields save as they change. Original and cropped photos use IndexedDB only when the photo changes. A confirmed discard or successful post clears the draft.

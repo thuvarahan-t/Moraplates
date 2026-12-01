@@ -122,7 +122,10 @@ test('canteen reports require a photo and show as distinct feed cards', async ({
     await submit.click()
     await expect(page.locator('#toast')).toContainText('Report posted to the feed')
     await expect(typeSelect).toBeHidden()
-    expect(submitted.at(-1)).toMatchObject({ canteen_id: canteen.id, report_type: type, caption: details })
+    expect(submitted.at(-1)).toMatchObject({
+      canteen_id: canteen.id, report_type: isOther ? 'food_issue' : type, caption: details,
+      ...(isOther ? { report_other: true } : {}),
+    })
     expect(submitted.at(-1).photo_path).toMatch(new RegExp(`^${studentId}/[0-9a-f-]+\\.(webp|jpg)$`))
   }
 

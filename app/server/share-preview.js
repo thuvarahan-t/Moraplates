@@ -86,10 +86,11 @@ async function readPreviewData(env, route) {
   if (route.isPost) {
     const row = await readFirst('posts', {
       id: `eq.${route.id}`,
-      select: 'caption,photo_path,report_type,food:foods(name),canteen:canteens!posts_canteen_id_fkey(name)',
+      select: 'caption,photo_path,report_type,report_other,food:foods(name),canteen:canteens!posts_canteen_id_fkey(name)',
     })
     if (!row) return null
-    const name = CANTEEN_REPORT_TITLES[row.report_type] || row.food?.name || 'Plate'
+    const reportType = row.report_other ? 'other' : row.report_type
+    const name = CANTEEN_REPORT_TITLES[reportType] || row.food?.name || 'Plate'
     return {
       title: [name, row.canteen?.name, 'MoraPlates'].filter(Boolean).join(' · '),
       description: row.caption?.trim() || 'See this post on MoraPlates.',
