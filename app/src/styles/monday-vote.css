@@ -1,0 +1,27 @@
+.monday-vote-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mus) 22%, var(--card));
+}
+
+.monday-vote-line.meal-quiet {
+  background: transparent;
+  padding: 0 0 8px;
+}
+
+.monday-vote-line p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+  flex: 1 1 180px;
+}
+
+.monday-vote-line a {
+  font-weight: 700;
+}

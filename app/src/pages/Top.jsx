@@ -15,6 +15,8 @@ import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
 import { useQuery } from '../data/useQuery'
 import { castVote, fetchCanteenGallery, fetchMyVote, fetchTopFoodies, friendly, removeVote } from '../data/queries'
+import { voteHaptic } from '../lib/feedback'
+import { markLunchEngagement } from '../lib/lunchStreak'
 import { CANTEEN_GALLERY_KEY, MY_VOTE_KEY, VOTE_READS } from '../data/readKeys'
 import { useCatalogData } from '../data/useHomeData'
 
@@ -103,6 +105,7 @@ export default function Top() {
 
 /** One-tap voting for any canteen. Tapping your current vote takes it back. */
 function VoteBoard({ canteens, myVote, photos, onVoted }) {
+  const { session } = useAuth()
   const { toast, confetti } = useFx()
   const gate = useSignInGate()
   const [busy, setBusy] = useState(null)
@@ -132,9 +135,11 @@ function VoteBoard({ canteens, myVote, photos, onVoted }) {
         toast('Vote removed')
       } else {
         await castVote(c.id)
+        voteHaptic()
         const [x, y] = centreOf(btn)
         confetti(x, y, 20)
         toast('You voted for ' + c.name)
+        markLunchEngagement(session?.user?.id).catch(() => {})
       }
       onVoted()
     } catch (err) {

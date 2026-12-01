@@ -47,6 +47,14 @@
 .canteen-pin[aria-pressed="true"] svg { fill: color-mix(in srgb, var(--brand) 22%, transparent); }
 .canteen-pin-error { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .food-post-link { color: inherit; text-decoration: none; }
+button.food-post-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .mrow .food-post-link { min-width: 0; overflow-wrap: anywhere; }
 .food-post-link:hover b, .food-post-link:focus-visible b { text-decoration: underline; }
 .food-plates-heading h1 { font-size: clamp(25px, 5vw, 36px); }

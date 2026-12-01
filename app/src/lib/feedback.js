@@ -6,6 +6,23 @@ export function tapHaptic(duration = 12) {
   if (!REDUCED_MOTION && typeof navigator !== 'undefined') navigator.vibrate?.(duration)
 }
 
+/** Heavier tick when locking a weekly canteen vote. */
+export function voteHaptic() {
+  if (REDUCED_MOTION || typeof navigator === 'undefined') return
+  navigator.vibrate?.([18, 30, 28])
+}
+
+/** Short double pulse for “Heading there”. */
+export function headingHaptic() {
+  if (REDUCED_MOTION || typeof navigator === 'undefined') return
+  navigator.vibrate?.([10, 40, 10])
+}
+
+/** Soft stamp when choosing a plate rating. */
+export function ratingHaptic() {
+  tapHaptic(8)
+}
+
 /** Play a short, quiet pop from the like gesture without downloading an audio asset. */
 export function playLikeSound() {
   if (typeof window === 'undefined') return

@@ -6,9 +6,14 @@ import { tapHaptic } from '../lib/feedback'
 import { centreOf, useFx } from '../lib/fx'
 import { uploadPhoto } from '../lib/photos'
 import { updateOwnPost } from '../data/queries'
+import { fetchPlatesByCanteenSince } from '../data/mealPlates'
 import { COMPOSER_MENU_KEY } from '../data/readKeys'
 import { SAMPLE_CANTEENS, SAMPLE_FOODS } from '../data/sample'
 import { useQuery } from '../data/useQuery'
+import { badgesFor } from '../lib/badges'
+import { currentMealWindow, mealWindowStartedAt } from '../lib/mealWindow'
+import { clearHeadingPostNudge, markLunchEngagement } from '../lib/lunchStreak'
+import { ordinal } from '../lib/ordinal'
 import { CameraIcon, CloseIcon } from './icons'
 import Dropdown from './Dropdown'
 import CropPhoto, { EditPhotoButton } from './CropPhoto'
@@ -16,6 +21,26 @@ import { PHOTO_ACCEPT } from '../lib/crop'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import { useSwipeDismissHandlers } from '../lib/swipeDismiss'
 import StarRating, { starsToRating } from './StarRating'
+
+async function postPayoffCopy(canteenId, canteenName, userId) {
+  const meal = currentMealWindow()
+  const place = canteenName || 'campus'
+  let badgeBit = ''
+  if (userId && supabase) {
+    try {
+      const { data } = await supabase.from('profile_stats').select('*').eq('user_id', userId).maybeSingle()
+      const next = badgesFor(data).find(b => !b.earned)
+      if (next) badgeBit = ` · ${next.name} ${next.have}/${next.goal}`
+    } catch { /* ignore */ }
+  }
+  if (!meal) return `Plate posted at ${place}${badgeBit}`
+  let count = 1
+  try {
+    const counts = await fetchPlatesByCanteenSince(mealWindowStartedAt(meal))
+    count = Math.max(1, counts.get(canteenId) ?? 1)
+  } catch { /* keep 1 */ }
+  return `You’re the ${ordinal(count)} plate at ${place} this ${meal.label}${badgeBit}`
+}
 
 const NEW = '__new'
 const RATING_STARS = { avoid: 2, okay: 3, super: 4 }
@@ -166,10 +191,14 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
       const [x, y] = centreOf(submitBtn.current)
       confetti(x, y, 26)
       tapHaptic(18)
+      const canteenName = menu?.canteens.find(c => c.id === cid)?.name
+      await markLunchEngagement(session.user.id)
+      clearHeadingPostNudge(session.user.id, cid)
+      const payoff = await postPayoffCopy(cid, canteenName, session.user.id)
       onPosted()
       onClose()
       navigate('/')
-      toast('Plate posted to the feed')
+      toast(payoff)
     } catch (e2) {
       if (uploadedPath) await supabase.storage.from('photos').remove([uploadedPath])
       if (import.meta.env.DEV) console.error(e2)

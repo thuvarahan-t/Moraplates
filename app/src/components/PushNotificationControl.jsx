@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BellRing } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { mealPushOptedIn, setMealPushOptIn } from '../lib/mealReminders'
 import { isIOS, isStandalone, usePWA } from '../lib/pwa'
 import { supabase } from '../lib/supabase'
 import '../styles/push-notifications.css'
@@ -46,6 +47,7 @@ export default function PushNotificationControl() {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [retryToken, setRetryToken] = useState(0)
+  const [mealTips, setMealTips] = useState(() => mealPushOptedIn())
 
   useEffect(() => {
     if (!supabase || !userId || installFirst || !supported || updateReady) return
@@ -132,6 +134,20 @@ export default function PushNotificationControl() {
         <button className="cm-text-button notification-push-action" type="button" onClick={() => setRetryToken(n => n + 1)}>
           Retry
         </button>
+      )}
+      {settings?.active && (
+        <label className="notification-push-meal">
+          <input
+            type="checkbox"
+            checked={mealTips}
+            onChange={e => {
+              const on = e.target.checked
+              setMealTips(on)
+              setMealPushOptIn(on)
+            }}
+          />
+          Lunch & dinner tips (max 2/day)
+        </label>
       )}
     </section>
   )

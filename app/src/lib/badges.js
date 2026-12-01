@@ -12,6 +12,7 @@ export const BADGES = [
   ['chatty', 'Table talker', 'Leave 20 comments', 'comments_made', 20, 'mus'],
   ['menu', 'Menu helper', 'Add 5 foods to canteen menus', 'foods_added', 5, 'leaf'],
   ['mapper', 'Map maker', 'Add a canteen to the map', 'canteens_added', 1, 'leaf'],
+  ['lunch5', 'Lunch streak', 'Engage at lunch 5 weekdays in a row', 'lunch_streak', 5, 'tom'],
 ].map(([id, name, how, stat, goal, tone]) => ({ id, name, how, stat, goal, tone }))
 
 /** Badges with progress for one profile_stats row. */

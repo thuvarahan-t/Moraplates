@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { ratingHaptic } from '../lib/feedback'
 import { confetti } from '../lib/fx'
 
 // 1–5 stars, folded into the three ratings the feed already understands: 1–2 Avoid, 3 Okay, 4–5 Super.
@@ -26,6 +27,7 @@ export default function StarRating({ value, onChange, disabled }) {
 
   const choose = (n, e) => {
     onChange(n)
+    ratingHaptic()
     if (n === 5) {
       const r = (e?.currentTarget ?? row.current).getBoundingClientRect()
       confetti(r.left + r.width / 2, r.top + r.height / 2, 14)

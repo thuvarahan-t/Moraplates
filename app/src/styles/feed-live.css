@@ -1,0 +1,144 @@
+.post-new-flash {
+  outline: 2px solid color-mix(in srgb, var(--tom, #e8492f) 55%, transparent);
+  border-radius: 18px;
+  animation: post-new-pulse .9s ease;
+}
+
+@keyframes post-new-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.01); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-new-flash { animation: none }
+}
+
+.feed-earlier-label {
+  margin: 18px 0 10px;
+  font-size: 14px;
+  color: var(--mut);
+  font-weight: 800;
+}
+
+.lunch-streak-ring {
+  display: inline-grid;
+  place-items: center;
+  margin-left: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--mus);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: middle;
+  color: var(--mus);
+}
+
+@keyframes plates-soft-pulse {
+  from { transform: scale(.96); opacity: .7 }
+  to { transform: none; opacity: 1 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decision-plates.pulse,
+  .meal-plates-chip.has { animation: none }
+}
+
+.meal-plates-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--leaf) 16%, var(--card));
+  color: var(--ink);
+}
+
+.heading-there-btn {
+  min-height: 44px;
+}
+
+.heading-there-btn.on-photo {
+  background: color-mix(in srgb, #fff 88%, transparent);
+  color: var(--brand);
+}
+
+.heading-there-count {
+  font-size: 13px;
+  color: var(--mut);
+  margin: 6px 0 0;
+}
+
+.canteen-meal-summary {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mut);
+}
+
+.feed-pin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.feed-pin-chips .chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.feed-pin-chips .chip.on {
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
+  background: color-mix(in srgb, var(--brand) 10%, var(--card));
+  color: var(--brand);
+}
+
+.feed-sort-segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--line) 55%, var(--card));
+}
+
+.feed-sort-segments .seg {
+  border: 0;
+  background: transparent;
+  border-radius: 11px;
+  min-height: 36px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mut);
+  cursor: pointer;
+}
+
+.feed-sort-segments .seg.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+@media (max-width: 760px) {
+  .canteen-two {
+    display: flex;
+    flex-direction: column;
+  }
+  .canteen-two .canteen-side { order: 1; display: contents }
+  .canteen-two .canteen-latest { order: 1 }
+  .canteen-two .menu { order: 2 }
+  .canteen-two .canteen-map { order: 3 }
+}

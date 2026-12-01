@@ -1,0 +1,49 @@
+.people-peek {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 14px;
+  padding: 8px 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.people-peek:active { transform: scale(.98) }
+
+.people-peek-avatars {
+  display: flex;
+}
+
+.people-peek-avatars .av,
+.people-peek-avatars > * {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--card, #fff);
+  margin-left: -10px;
+}
+
+.people-peek-avatars > *:first-child {
+  margin-left: 0;
+}
+
+.people-peek-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.people-peek-copy b {
+  font-size: 14px;
+}
+
+.people-peek-copy span {
+  font-size: 13px;
+  color: var(--mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+  .people-peek { display: none }
+}

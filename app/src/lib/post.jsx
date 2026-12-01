@@ -2,6 +2,7 @@ import { createContext, lazy, useCallback, useContext, useMemo, useRef, useState
 import Loader from '../components/Loader'
 import { createQueryCache } from '../data/queryCache'
 import { friendly, setProfileFollow } from '../data/queries'
+import { bumpMealPlates } from '../data/mealPlates'
 import { FOOD_READS, PLATE_READS } from '../data/readKeys'
 import { useAuth } from './auth'
 import { useContentVisibility } from './useContentVisibility'
@@ -77,11 +78,16 @@ export function PostProvider({ children }) {
     if (!resources.length || resources.includes('feed')) setFeedVersion(v => v + 1)
   }, [cache])
   const refreshFeed = useCallback(() => invalidate('feed'), [invalidate])
-  const posted = useCallback(() => invalidate(...PLATE_READS), [invalidate])
+  const posted = useCallback(() => {
+    bumpMealPlates()
+    invalidate(...PLATE_READS)
+  }, [invalidate])
   const foodAdded = useCallback(() => cache.invalidate(...FOOD_READS), [cache])
 
-  const value = useMemo(() => ({ cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, feedVersion, refreshFeed, invalidate }),
-    [cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, feedVersion, refreshFeed, invalidate])
+  const value = useMemo(() => ({
+    cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit,
+    feedVersion, refreshFeed, invalidate, request, postOpen: !!request,
+  }), [cache, pendingLikes, followChanges, changeFollow, openPost, openPostEdit, feedVersion, refreshFeed, invalidate, request])
   return (
     <PostContext.Provider value={value}>
       {children}
