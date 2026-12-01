@@ -53,6 +53,10 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 /* new food: name + price on one row */
 .pf-new{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
 .pd .pf-new input{min-height:46px}
+.pf-sides{display:grid;gap:8px}
+.pf-sides>.mini{justify-self:start}
+.pf-side-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.pf-side-row .social-icon{width:44px;min-height:48px}
 
 /* star rating */
 .stars{gap:5px;--sc:var(--mus)}

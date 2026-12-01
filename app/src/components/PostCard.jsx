@@ -219,6 +219,7 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
       </div>
       {!reportTitle && <>
         <div className="post-food"><b>{post.food.name}</b><span>Rs {post.food.price}</span></div>
+        {!!post.sideDishes?.length && <p className="post-sides"><b>With</b> {post.sideDishes.join(', ')}</p>}
         {post.caption && <p className="post-caption"><b>{post.author.name}</b> {post.caption}</p>}
       </>}
     </div>

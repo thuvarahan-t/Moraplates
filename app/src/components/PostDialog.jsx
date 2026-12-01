@@ -4,8 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { tapHaptic } from '../lib/feedback'
 import { centreOf, useFx } from '../lib/fx'
-import { uploadPhoto } from '../lib/photos'
-import { updateOwnPost } from '../data/queries'
+import { createPlate, updateOwnPost } from '../data/queries'
 import { COMPOSER_MENU_KEY } from '../data/readKeys'
 import { SAMPLE_CANTEENS, SAMPLE_FOODS } from '../data/sample'
 import { useQuery } from '../data/useQuery'
@@ -14,6 +13,7 @@ import Dropdown from './Dropdown'
 import CropPhoto, { EditPhotoButton } from './CropPhoto'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import StarRating, { starsToRating } from './StarRating'
+import SideDishes from './SideDishes'
 
 const NEW = '__new'
 const RATING_STARS = { avoid: 2, okay: 3, super: 4 }
@@ -52,6 +52,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   const [newPrice, setNewPrice] = useState('')
   const [stars, setStars] = useState(RATING_STARS[editPost?.rating] ?? 0)
   const [caption, setCaption] = useState(editPost?.caption ?? '')
+  const [sideDishes, setSideDishes] = useState(editPost?.sideDishes ?? [])
   const pic = usePhotoPick()
   const { photo, preview } = pic
   const [err, setErr] = useState('')
@@ -108,14 +109,20 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
     }
     if (!stars) return setErr('Give it 1 to 5 stars.')
     if (!supabase) return setErr('Posting needs a Supabase project. Add keys to .env.')
+    const savedSides = sideDishes.map(name => name.trim()).filter(Boolean)
+    if (new Set(savedSides.map(name => name.toLowerCase())).size !== savedSides.length) {
+      return setErr('Enter each side dish once.')
+    }
 
     setBusy(true)
     setErr('')
-    let uploadedPath = null
     try {
       if (editPost) {
+        const originalSides = editPost.sideDishes ?? []
+        const changedSides = originalSides.length !== savedSides.length || originalSides.some((name, i) => name !== savedSides[i])
         const { photoCleanupFailed } = await updateOwnPost(editPost.id, session.user.id, {
           canteenId: cid, foodId: fid, rating: starsToRating(stars), caption: caption.trim(), photo,
+          sideDishes: changedSides ? savedSides : undefined,
         })
         const savedPath = `/posts/${editPost.id}`
         tapHaptic()
@@ -134,10 +141,9 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
         setFoodId(foodRow)
         onFoodAdded()
       }
-      uploadedPath = await uploadPhoto(session.user.id, photo)
-      const { error } = await supabase.from('posts').insert({ canteen_id: cid, food_id: foodRow, rating: starsToRating(stars), caption: caption.trim(), photo_path: uploadedPath })
-      if (error) throw error
-      uploadedPath = null
+      await createPlate(session.user.id, {
+        canteenId: cid, foodId: foodRow, rating: starsToRating(stars), caption: caption.trim(), photo, sideDishes: savedSides,
+      })
 
       const [x, y] = centreOf(submitBtn.current)
       confetti(x, y, 26)
@@ -147,7 +153,6 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
       navigate('/')
       toast('Plate posted to the feed')
     } catch (e2) {
-      if (uploadedPath) await supabase.storage.from('photos').remove([uploadedPath])
       console.error(e2)
       if (editPost && e2.code === '23503') setErr('That food is no longer available at this canteen. Choose another.')
       else if (editPost && e2.code === '42501') setErr(e2.message)
@@ -224,6 +229,9 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
               <label className="fl pf-price"><span>Price (Rs)</span><input type="number" min="1" max="5000" inputMode="numeric" placeholder="450" value={newPrice} onChange={e => { setNewPrice(e.target.value); setErr('') }} /></label>
             </div>
           )}
+
+          {fid && !pic.editing && <SideDishes dishes={sideDishes} disabled={busy}
+            onChange={dishes => { setSideDishes(dishes); setErr('') }} />}
 
           <StarRating value={stars} onChange={n => { setStars(n); setErr('') }} disabled={busy} />
 
