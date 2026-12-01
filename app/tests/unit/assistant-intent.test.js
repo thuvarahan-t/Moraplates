@@ -28,7 +28,7 @@ test('requests a menu lookup plan using prior context and public catalog labels'
     fetchImpl: (url, request) => {
       assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions')
       assert.equal(request.headers['x-goog-api-key'], 'planner-secret')
-      assert.equal(request.redirect, 'error')
+      assert.equal(request.redirect, 'manual')
       assert.ok(request.signal instanceof AbortSignal)
       const body = JSON.parse(request.body)
       assert.equal(body.store, false)
@@ -56,4 +56,17 @@ test('sanitizes a failed provider response and preserves the quota signal', asyn
   await assert.rejects(interpretAssistantQuestion({ ...args,
     fetchImpl: () => interaction({ intent: 'planner-secret' }),
   }), { message: 'Gemini response unavailable.' })
+})
+
+test('rejects provider redirects without following them or exposing their location', async () => {
+  let requests = 0
+  await assert.rejects(interpretAssistantQuestion({
+    apiKey: 'planner-secret', question: 'When does it open?', catalog,
+    fetchImpl: (_url, request) => {
+      requests++
+      assert.equal(request.redirect, 'manual')
+      return Response.redirect('https://example.invalid/provider-redirect', 307)
+    },
+  }), { message: 'Gemini response unavailable.' })
+  assert.equal(requests, 1)
 })
