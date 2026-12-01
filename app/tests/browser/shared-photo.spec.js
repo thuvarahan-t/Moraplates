@@ -22,7 +22,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => { await server?.close() })
 
-test('an incoming photo survives sign-in and opens a draft without posting', async ({ page, context }) => {
+test('a guest can leave sign-in and open the shared draft after signing in later', async ({ page, context }) => {
   let postWrites = 0
   await context.route('https://fonts.googleapis.com/**', route => route.abort())
   await context.route(`${supabaseUrl}/**`, route => {
@@ -69,6 +69,9 @@ test('an incoming photo survives sign-in and opens a draft without posting', asy
     }, png),
   ])
   await page.reload()
+  await page.getByRole('link', { name: 'Continue as guest' }).click()
+  await expect(page.getByRole('heading', { name: 'Fresh plates' })).toBeVisible()
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).first().click()
   await page.getByLabel('University email').fill('student')
   await page.getByLabel('Password', { exact: true }).fill('test-password')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -77,4 +80,22 @@ test('an incoming photo survives sign-in and opens a draft without posting', asy
   await expect(dialog.getByRole('img', { name: 'Your plate' })).toBeVisible()
   expect(await page.evaluate(async () => (await (await caches.open('moraplates-share-inbox')).keys()).length)).toBe(0)
   expect(postWrites).toBe(0)
+})
+
+test('an expired handoff is removed without redirecting the guest', async ({ page, context }) => {
+  await context.route('https://fonts.googleapis.com/**', route => route.abort())
+  await context.route(`${supabaseUrl}/**`, route => route.fulfill({ json: [] }))
+  await page.goto(server.resolvedUrls.local[0])
+  await page.evaluate(async () => {
+    const token = `${Date.now() - 16 * 60_000}-${crypto.randomUUID()}`
+    sessionStorage.setItem('moraplates.pending-share-photo', token)
+    const inbox = await caches.open('moraplates-share-inbox')
+    await inbox.put(`/share-photo/${token}`, new Response('expired photo'))
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Fresh plates' })).toBeVisible()
+  await expect.poll(() => page.evaluate(async () => ({
+    pending: sessionStorage.getItem('moraplates.pending-share-photo'),
+    files: (await (await caches.open('moraplates-share-inbox')).keys()).length,
+  }))).toEqual({ pending: null, files: 0 })
 })

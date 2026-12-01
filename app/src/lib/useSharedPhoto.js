@@ -10,6 +10,7 @@ const PENDING_KEY = 'moraplates.pending-share-photo'
 const SHARE_CACHE = 'moraplates-share-inbox'
 const SHARE_TTL = 15 * 60_000
 const TOKEN = /^\d{13}-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const expired = token => !TOKEN.test(token) || Date.now() - Number(token.slice(0, 13)) >= SHARE_TTL
 
 function savedToken(token) {
   try {
@@ -26,7 +27,7 @@ async function takePhoto(token) {
   const url = new URL(`/share-photo/${token}`, window.location.origin).href
   const response = await cache.match(url)
   if (!response || !await cache.delete(url)) return null
-  if (Date.now() - Number(token.slice(0, 13)) >= SHARE_TTL) return null
+  if (expired(token)) return null
   const name = decodeURIComponent(response.headers.get('X-Photo-Name') || 'Shared photo')
   const blob = await response.blob()
   return new File([blob], name, { type: blob.type })
@@ -39,6 +40,7 @@ export function useSharedPhoto(openPhoto) {
   const { toast } = useFx()
   const gate = useSignInGate()
   const [pending, setPending] = useState(savedToken)
+  const prompted = useRef(null)
   const handoff = useRef(null)
   const incoming = new URLSearchParams(search).get(PHOTO_PARAM)
 
@@ -56,6 +58,13 @@ export function useSharedPhoto(openPhoto) {
 
   useEffect(() => {
     if (!pending || incoming || !ready) return
+    if (expired(pending)) {
+      savedToken(null)
+      setPending(null)
+      void takePhoto(pending).catch(() => {})
+      if (session) toast('That shared photo expired. Share it again.')
+      return
+    }
     if (!supabase) {
       savedToken(null)
       setPending(null)
@@ -63,7 +72,10 @@ export function useSharedPhoto(openPhoto) {
       return
     }
     if (!session) {
-      if (pathname !== '/welcome') gate('to open your shared photo')
+      if (prompted.current !== pending) {
+        prompted.current = pending
+        if (pathname !== '/welcome') gate('to open your shared photo')
+      }
       return
     }
     if (handoff.current?.token !== pending) {
