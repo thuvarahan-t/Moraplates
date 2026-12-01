@@ -62,7 +62,9 @@ async function readPreviewData(env, route) {
       url.search = new URLSearchParams({ ...params, limit: '1' })
       const response = await fetch(url, {
         headers: { apikey: key, Accept: 'application/json' },
-        redirect: 'error',
+        // Do not forward the API key to a redirect. This compatibility date
+        // supports manual redirects, which the non-success check rejects.
+        redirect: 'manual',
         signal,
       })
       if (!response.ok) {
