@@ -5,6 +5,7 @@ import { friendly, setProfileFollow } from '../data/queries'
 import { FOOD_READS, PLATE_READS } from '../data/readKeys'
 import { useAuth } from './auth'
 import { useContentVisibility } from './useContentVisibility'
+import { useSharedPhoto } from './useSharedPhoto'
 import { useFx } from './fx'
 import { ChunkBoundary, loadChunk } from './lazyChunk'
 
@@ -64,6 +65,10 @@ export function PostProvider({ children }) {
   const { followChanges, changeFollow } = useFollowChanges(cache, userId)
   const [request, setRequest] = useState(null)
   const [feedVersion, setFeedVersion] = useState(0)
+  const openSharedPhoto = useCallback(sharedPhoto => {
+    setRequest({ canteenId: null, foodId: null, sharedPhoto })
+  }, [])
+  useSharedPhoto(openSharedPhoto)
 
   const openPost = useCallback((canteenId, foodId) => {
     setRequest({ canteenId: typeof canteenId === 'string' ? canteenId : null, foodId: foodId ?? null })

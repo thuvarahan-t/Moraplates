@@ -42,6 +42,11 @@ test('Cloudflare Worker serves API routes separately from SPA assets', async () 
   assert.equal((await worker.fetch(request('/api/unknown'), bindings)).status, 404)
   assert.equal((await worker.fetch(request('/api/catalog'), bindings)).status, 404)
 
+  const staleShare = await worker.fetch(request('/share-photo', { method: 'POST' }), bindings)
+  assert.equal(staleShare.status, 303)
+  assert.equal(staleShare.headers.get('location'), '/?shared-photo=update')
+  assert.equal(staleShare.headers.get('cache-control'), 'no-store')
+
   for (const [path, options] of [['/assets/missing.js'], ['/assets/missing.js', { headers: { 'Sec-Fetch-Mode': 'navigate' } }], ['/sw.js']]) {
     const missing = await worker.fetch(request(path, options), bindings)
     assert.equal(missing.status, 404)

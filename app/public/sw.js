@@ -3,6 +3,48 @@ const BUILD = /* @moraplates-build */ null
 const SHELL = `moraplates-shell-${BUILD?.id}`
 const ASSETS = new Set(BUILD?.assets)
 const PRECACHE = new Set(BUILD?.boot)
+const SHARE_CACHE = 'moraplates-share-inbox'
+const SHARE_TTL = 15 * 60_000
+const MAX_PHOTO_BYTES = 100 * 1024 * 1024
+
+async function pruneSharedPhotos(cache) {
+  const cutoff = Date.now() - SHARE_TTL
+  for (const entry of await cache.keys()) {
+    const receivedAt = Number(new URL(entry.url).pathname.split('/').at(-1).split('-', 1)[0])
+    if (receivedAt < cutoff) await cache.delete(entry)
+  }
+}
+
+async function receiveSharedPhoto(request) {
+  const destination = new URL('/', self.location.origin)
+  try {
+    const contentType = request.headers.get('Content-Type')
+    if (!/^multipart\/form-data\s*;/i.test(contentType ?? '') || !request.body) throw new Error('Missing photo')
+    let bytes = 0
+    const body = request.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength
+        if (bytes > MAX_PHOTO_BYTES + 64 * 1024) throw new Error('Photo too large')
+        controller.enqueue(chunk)
+      },
+    }))
+    const fields = await new Response(body, { headers: { 'Content-Type': contentType } }).formData()
+    const [photo, ...others] = fields.getAll('photo')
+    const looksLikePhoto = photo instanceof File && (photo.type.startsWith('image/')
+      || /\.(?:jpe?g|jfif|png|gif|webp|avif|bmp|hei[cf])$/i.test(photo.name))
+    if (!looksLikePhoto || others.length || !photo.size || photo.size > MAX_PHOTO_BYTES) throw new Error('Invalid photo')
+    const token = `${Date.now()}-${crypto.randomUUID()}`
+    const cache = await caches.open(SHARE_CACHE)
+    await pruneSharedPhotos(cache)
+    await cache.put(new URL(`/share-photo/${token}`, self.location.origin).href, new Response(photo, {
+      headers: { 'Content-Type': photo.type, 'X-Photo-Name': encodeURIComponent(photo.name) },
+    }))
+    destination.searchParams.set('shared-photo', token)
+  } catch {
+    destination.searchParams.set('shared-photo', 'error')
+  }
+  return Response.redirect(destination, 303)
+}
 
 function matchesAssetType(path, response) {
   if (!response.ok || response.redirected) return false
@@ -38,7 +80,10 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith('moraplates-') && key !== SHELL) await caches.delete(key)
+    for (const key of await caches.keys()) {
+      if (key === SHARE_CACHE) await pruneSharedPhotos(await caches.open(key)).catch(() => {})
+      else if (key.startsWith('moraplates-') && key !== SHELL) await caches.delete(key)
+    }
     await self.clients.claim()
   })())
 })
@@ -111,9 +156,14 @@ function cacheFirstAsset(event, path) {
 
 self.addEventListener('fetch', event => {
   const { request } = event
-  if (!BUILD || request.method !== 'GET') return
+  if (!BUILD) return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || /^\/api(?:\/|$)/.test(url.pathname)) return
+  if (url.origin !== self.location.origin) return
+  if (request.method === 'POST' && request.mode === 'navigate' && url.pathname === '/share-photo') {
+    event.respondWith(receiveSharedPhoto(request))
+    return
+  }
+  if (request.method !== 'GET' || /^\/api(?:\/|$)/.test(url.pathname)) return
 
   if (ASSETS.has(url.pathname) || (url.pathname !== '/' && PRECACHE.has(url.pathname))) {
     if (url.search || request.headers.has('range') || request.headers.has('authorization')) return

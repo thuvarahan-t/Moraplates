@@ -53,6 +53,9 @@ export default {
   fetch(request, env, ctx) {
     const url = new URL(request.url)
     const { pathname } = url
+    if (pathname === '/share-photo' && request.method === 'POST') {
+      return new Response(null, { status: 303, headers: { ...noStore, Location: '/?shared-photo=update' } })
+    }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       let handlers = handlersByEnv.get(env)
       if (!handlers) {
