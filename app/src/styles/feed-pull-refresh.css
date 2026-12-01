@@ -1,0 +1,35 @@
+/* Keep the browser's own vertical refresh from competing with Home's feed refresh. */
+html:has(#v-home) { overscroll-behavior-y: contain }
+#v-home { position: relative }
+
+.feed-pull-indicator {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--brand);
+  background: var(--card);
+  box-shadow: var(--sh);
+  transform: translateY(var(--feed-pull-offset));
+  pointer-events: none;
+}
+
+.feed-pull-indicator[data-phase="ready"] {
+  color: var(--btnk);
+  background: var(--btn);
+  border-color: var(--btn);
+}
+
+.feed-pull-indicator[data-phase="refreshing"] > svg { animation: spin .7s linear infinite }
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-pull-indicator { transform: none }
+  .feed-pull-indicator[data-phase="refreshing"] > svg { animation: none }
+}

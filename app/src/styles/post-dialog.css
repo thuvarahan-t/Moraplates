@@ -13,6 +13,8 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 @keyframes pfShake{25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
 .pd .pf-foot .btn{min-height:50px}
 .pd .pf-keep-photo{align-self:flex-start}
+.pf-discard{align-self:center;min-height:44px}
+.pf-draft-warning{margin:0;text-align:center;font-size:13px;color:var(--mut)}
 
 /* small uppercase labels, the same for every section */
 .pd .fl{flex:none;gap:5px}
@@ -30,6 +32,10 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 @keyframes pfPhoto{from{opacity:0;transform:scale(.9)}}
 #pf .pf-photo .chg{right:6px;bottom:6px;padding:3px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .pf-where{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pf-camera{position:relative;grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.pf-camera input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pf-camera:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+.pf-camera:has(input:disabled){opacity:.6}
 .pd .dd-btn{min-height:50px;padding:6px 12px;gap:10px;border-radius:14px}
 .dd-val.dd-empty-val b{color:var(--mut);font-weight:600}
 .dd-btn:disabled .dd-chev{opacity:.4}
@@ -53,6 +59,10 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 /* new food: name + price on one row */
 .pf-new{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
 .pd .pf-new input{min-height:46px}
+.pf-sides{display:grid;gap:8px}
+.pf-sides>.mini{justify-self:start}
+.pf-side-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.pf-side-row .social-icon{width:44px;min-height:48px}
 
 /* star rating */
 .stars{gap:5px;--sc:var(--mus)}

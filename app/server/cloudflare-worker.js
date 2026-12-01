@@ -1,6 +1,7 @@
 import { createAssistantFetchHandler } from './assistant-handler.js'
 import { createPhotoRedirectFetchHandler } from './photo-redirect.js'
 import { createPublicCatalogReader } from './public-catalog.js'
+import { isPreviewRequest, previewRoute, renderSharePreview } from './share-preview.js'
 
 const handlersByEnv = new WeakMap()
 const noStore = { 'Cache-Control': 'no-store' }
@@ -50,9 +51,12 @@ function createHandlers(env) {
 }
 
 export default {
-  fetch(request, env, ctx) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     const { pathname } = url
+    if (pathname === '/share-photo' && request.method === 'POST') {
+      return new Response(null, { status: 303, headers: { ...noStore, Location: '/?shared-photo=update' } })
+    }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       let handlers = handlersByEnv.get(env)
       if (!handlers) {
@@ -68,6 +72,12 @@ export default {
       || pathname === '/favicon.svg') {
       return new Response(null, { status: 404, headers: noStore })
     }
-    return env.ASSETS.fetch(new Request(new URL('/', url), request))
+    const shell = new Request(new URL('/', url), request)
+    const route = previewRoute(pathname)
+    if (route && isPreviewRequest(request)) {
+      for (const header of ['If-None-Match', 'If-Modified-Since', 'If-Range', 'Range']) shell.headers.delete(header)
+    }
+    const asset = await env.ASSETS.fetch(shell)
+    return route ? renderSharePreview(asset, request, route, env) : asset
   },
 }

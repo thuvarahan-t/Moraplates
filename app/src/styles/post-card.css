@@ -135,3 +135,9 @@ button.post-like-count:hover { background: var(--chip); color: var(--brand) }
   46%, 68% { opacity: 1; transform: scale(1) }
   100% { opacity: 0; transform: translateY(-14px) scale(.94) }
 }
+.post-sides {
+  margin: 4px 0 0;
+  color: var(--mut);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

@@ -1,10 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAuth, useModeration } from '../lib/auth'
 import { usePost } from '../lib/post'
 import { supabase } from '../lib/supabase'
+import { tapHaptic } from '../lib/feedback'
 import { useSignInGate } from '../lib/useSignInGate'
 import { addComment, deleteComment, fetchComments, friendly } from '../data/queries'
+import { queryKey } from '../data/queryCache'
 import { POST_READS } from '../data/readKeys'
+import { useQuery } from '../data/useQuery'
 import { moderateContent } from '../data/admin'
 import { timeAgo } from '../lib/format'
 import { Link } from './NavLinks'
@@ -42,25 +45,42 @@ export default function Comments({ postId, commentId, onClose, onCount }) {
   const title = useId()
   const close = () => dialog.current?.close()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sheet = dialog.current
+    const viewport = window.visualViewport
+    let frame = 0
+    let height
+    let bottom
+    const positionSheet = () => {
+      frame = 0
+      if (!viewport) return
+      const nextHeight = Math.round(viewport.height)
+      const obscuredHeight = Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
+      const nextBottom = obscuredHeight > 2 ? obscuredHeight : 0
+      if (nextHeight !== height) {
+        height = nextHeight
+        sheet.style.setProperty('--cm-viewport-height', `${height}px`)
+      }
+      if (nextBottom !== bottom) {
+        bottom = nextBottom
+        sheet.style.setProperty('--cm-viewport-bottom', `${bottom}px`)
+      }
+    }
+    const schedulePosition = () => { if (!frame) frame = requestAnimationFrame(positionSheet) }
+
+    positionSheet()
     if (!sheet.open) {
       sheet.showModal()
-      heading.current.focus({ preventScroll: true })
+      heading.current?.focus({ preventScroll: true })
     }
-
-    const viewport = window.visualViewport
     if (!viewport) return
-    const positionSheet = () => {
-      sheet.style.setProperty('--cm-viewport-height', `${viewport.height}px`)
-      sheet.style.setProperty('--cm-viewport-bottom', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`)
-    }
-    positionSheet()
-    viewport.addEventListener('resize', positionSheet)
-    viewport.addEventListener('scroll', positionSheet)
+
+    viewport.addEventListener('resize', schedulePosition)
+    viewport.addEventListener('scroll', schedulePosition)
     return () => {
-      viewport.removeEventListener('resize', positionSheet)
-      viewport.removeEventListener('scroll', positionSheet)
+      cancelAnimationFrame(frame)
+      viewport.removeEventListener('resize', schedulePosition)
+      viewport.removeEventListener('scroll', schedulePosition)
     }
   }, [])
 
@@ -108,10 +128,13 @@ function CommentThread({ postId, commentId, onCount, close }) {
   const gate = useSignInGate()
   const input = useRef(null)
   const activeRow = useRef(null)
+  const checkedComment = useRef(null)
   const replyListId = useId()
-  const [thread, setThread] = useState(null)
-  const [retry, setRetry] = useState(0)
-  const [loadError, setLoadError] = useState(false)
+  const commentsKey = queryKey('comments', postId)
+  const { data: fetchedThread, error: loadError, loading, reload } = useQuery(commentsKey, () => fetchComments(postId))
+  const [editedThread, setEditedThread] = useState(null)
+  const thread = editedThread && editedThread.source === fetchedThread ? editedThread.data : fetchedThread
+  const [showLoader, setShowLoader] = useState(false)
   const [writeError, setWriteError] = useState('')
   const [expanded, setExpanded] = useState({})
   const [postedId, setPostedId] = useState(null)
@@ -125,16 +148,22 @@ function CommentThread({ postId, commentId, onCount, close }) {
   const activeCommentId = replyTo?.comment.id ?? postedId ?? commentId
 
   useEffect(() => {
-    let current = true
-    fetchComments(postId).then(result => {
-      if (current) setThread(result)
-    }).catch(error => {
-      if (!current) return
-      console.error(error)
-      setLoadError(true)
-    })
-    return () => { current = false }
-  }, [postId, retry])
+    if (!ready || !commentId || checkedComment.current === commentId) return
+    checkedComment.current = commentId
+    const cached = cache.fresh(commentsKey)
+    // A newly notified reply can be newer than a cached thread. A cold read already
+    // fetches the thread, so only revalidate when the current link would reuse the cache.
+    if (cached && !cache.pending(commentsKey) && !cached.list.some(comment => comment.id === commentId)) reload()
+  }, [ready, commentId, cache, commentsKey, reload])
+
+  useEffect(() => {
+    if (!loading) {
+      setShowLoader(false)
+      return
+    }
+    const timer = setTimeout(() => setShowLoader(true), 120)
+    return () => clearTimeout(timer)
+  }, [loading])
 
   useEffect(() => {
     activeRow.current?.scrollIntoView({ block: 'nearest' })
@@ -151,6 +180,14 @@ function CommentThread({ postId, commentId, onCount, close }) {
     input.current?.focus()
   }
 
+  function updateThread(change) {
+    const current = cache.read(commentsKey) ?? thread
+    const next = { ...current, list: change(current.list) }
+    setEditedThread({ source: fetchedThread, data: next })
+    cache.evict(commentsKey)
+    void cache.load(commentsKey, () => next)
+  }
+
   const send = async event => {
     event.preventDefault()
     const body = text.trim()
@@ -159,7 +196,8 @@ function CommentThread({ postId, commentId, onCount, close }) {
     setWriteError('')
     try {
       const comment = await addComment(postId, body, replyTo?.comment.id)
-      setThread(previous => ({ ...previous, list: [...previous.list, comment] }))
+      tapHaptic(10)
+      updateThread(list => list.some(row => row.id === comment.id) ? list : [...list, comment])
       if (replyTo) setExpanded(previous => ({ ...previous, [replyTo.rootId]: true }))
       setPostedId(comment.id)
       cache.evict(...POST_READS)
@@ -183,11 +221,8 @@ function CommentThread({ postId, commentId, onCount, close }) {
       if (own) await deleteComment(id)
       else await moderateContent('comments', id)
       cache.evict(...POST_READS)
-      setThread(previous => ({
-        ...previous,
-        list: previous.list.filter(comment => comment.id !== id)
-          .map(comment => comment.parentId === id ? { ...comment, parentId: null } : comment),
-      }))
+      updateThread(list => list.filter(comment => comment.id !== id)
+        .map(comment => comment.parentId === id ? { ...comment, parentId: null } : comment))
       if (replyTo?.comment.id === id || replyTo?.rootId === id) setReplyTo(null)
       onCount?.(-1)
     } catch (error) {
@@ -216,12 +251,11 @@ function CommentThread({ postId, commentId, onCount, close }) {
         {loadError ? (
           <div className="cm-status">
             <p role="alert">Couldn’t load comments.</p>
-            <button className="cm-text-button" type="button" onClick={() => {
-              setLoadError(false)
-              setRetry(attempt => attempt + 1)
-            }}>Retry</button>
+            <button className="cm-text-button" type="button" onClick={reload}>Retry</button>
           </div>
-        ) : !thread ? <p className="cm-status" role="status">Loading comments…</p>
+        ) : !thread ? <p className="cm-status" role={showLoader ? 'status' : undefined}>
+          {showLoader ? 'Loading comments…' : <span aria-hidden="true">&nbsp;</span>}
+        </p>
           : !groups.length ? <p className="cm-status">No comments yet.</p>
             : <ol className="cm-list" role="list">
               {groups.map(({ root, replies }) => {

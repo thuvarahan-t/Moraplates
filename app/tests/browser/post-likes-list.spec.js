@@ -31,7 +31,7 @@ async function openPost(page, viewer) {
     if (pathname === '/rest/v1/profiles') return route.fulfill({ json: viewerProfile })
     if (pathname === '/rest/v1/rpc/is_content_moderator') return route.fulfill({ json: false })
     if (pathname === '/rest/v1/likes' && request.method() === 'POST') {
-      await saving
+      if (await saving === false) return route.fulfill({ status: 503, json: { message: 'Likes unavailable' } })
       liked = true
       return route.fulfill({ status: 201, json: [] })
     }
@@ -97,4 +97,24 @@ test('opening the liker list waits for a like that is still saving', async ({ pa
     finishSave()
   }
   await expect(dialog.getByRole('link', { name: /Signed-in Student/ })).toBeVisible()
+})
+
+test('a rejected like does not vibrate or play a sound', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.feedbackCalls = 0
+    Object.defineProperty(navigator, 'vibrate', { value: () => window.feedbackCalls++ })
+    const createOscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () {
+      window.feedbackCalls++
+      return createOscillator.call(this)
+    }
+  })
+  const { finishSave } = await openPost(page, viewerId)
+  await page.getByRole('button', { name: 'Like plate', exact: true }).tap()
+  await expect(page.getByRole('button', { name: 'Unlike plate', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.feedbackCalls)).toBe(0)
+  finishSave(false)
+  await expect(page.locator('#toast')).toContainText("Couldn't save your like")
+  await expect(page.getByRole('button', { name: 'Like plate', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.feedbackCalls)).toBe(0)
 })

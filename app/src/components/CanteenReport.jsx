@@ -6,11 +6,19 @@ import { tapHaptic } from '../lib/feedback'
 import { useFx } from '../lib/fx'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import { useSignInGate } from '../lib/useSignInGate'
+import Dropdown from './Dropdown'
+
+const REPORT_TYPES = [
+  { value: 'crowd', label: 'Crowded canteen' },
+  { value: 'food_issue', label: 'Food issue' },
+  { value: 'other', label: 'Other' },
+]
 
 export default function CanteenReport({ canteenId, onPosted }) {
   const headingId = useId()
   const formId = useId()
   const photoLabelId = useId()
+  const reportTypeLabelId = useId()
   const trigger = useRef(null)
   const { session } = useAuth()
   const { toast } = useFx()
@@ -21,6 +29,7 @@ export default function CanteenReport({ canteenId, onPosted }) {
   const [caption, setCaption] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const isOther = reportType === 'other'
 
   const close = () => {
     setOpen(false)
@@ -43,13 +52,15 @@ export default function CanteenReport({ canteenId, onPosted }) {
     event.preventDefault()
     if (busy || pic.processing) return
     if (!reportType) return setError('Choose a report type.')
+    const details = caption.trim()
+    if (isOther && !details) return setError('Describe the issue before posting.')
     if (!pic.photo) return setError('Attach a photo to submit your report.')
     if (!gate('to report a canteen issue')) return
 
     setBusy(true)
     setError('')
     try {
-      await createCanteenReport(session.user.id, { canteenId, reportType, caption: caption.trim(), photo: pic.photo })
+      await createCanteenReport(session.user.id, { canteenId, reportType, caption: details, photo: pic.photo })
       close()
       onPosted()
       tapHaptic()
@@ -66,7 +77,7 @@ export default function CanteenReport({ canteenId, onPosted }) {
       <div className="canteen-report-header">
         <div>
           <h3 id={headingId}>Report a canteen issue</h3>
-          <p>Share a photo of a crowded canteen or a problem with your food.</p>
+          <p>Share a photo of a crowd, a food problem, or another canteen issue.</p>
         </div>
         <button ref={trigger} className="btn sm ghost" type="button" aria-expanded={open} aria-controls={formId}
           aria-disabled={busy || pic.processing}
@@ -81,21 +92,18 @@ export default function CanteenReport({ canteenId, onPosted }) {
       <div id={formId} hidden={!open}>
         {open && <form className="canteen-report-form" aria-labelledby={headingId} noValidate onSubmit={submit}>
           <div className="canteen-report-fields">
+            <div className="fl">
+              <span id={reportTypeLabelId}>Report type</span>
+              <Dropdown labelId={reportTypeLabelId} value={reportType} options={REPORT_TYPES}
+                disabled={busy} placeholder="Choose a report type" onChange={type => {
+                  setReportType(type)
+                  setError('')
+                }} />
+            </div>
             <label className="fl">
-              <span>Report type</span>
-              <select required value={reportType} disabled={busy} onChange={event => {
-                setReportType(event.currentTarget.value)
-                setError('')
-              }}>
-                <option value="" disabled>Choose a report type</option>
-                <option value="crowd">Crowded canteen</option>
-                <option value="food_issue">Food issue</option>
-              </select>
-            </label>
-            <label className="fl">
-              <span>Details <em>(optional)</em></span>
-              <textarea rows={3} maxLength={160} value={caption} disabled={busy}
-                onChange={event => setCaption(event.currentTarget.value)} />
+              <span>{isOther ? 'Describe the issue' : 'Details'} <em>({isOther ? 'required' : 'optional'})</em></span>
+              <textarea rows={3} maxLength={160} value={caption} disabled={busy} required={isOther}
+                onChange={event => { setCaption(event.currentTarget.value); setError('') }} />
             </label>
           </div>
           <div className="canteen-report-photo">

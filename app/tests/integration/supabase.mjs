@@ -230,6 +230,28 @@ try{
   assert.equal(check(await a.client.rpc('edit_own_post', postChanges)), null)
   assert.deepEqual(await postDetails(), { ...original, rating: 'okay', caption: 'Edited plate' })
 
+  const sides = ['Egg', 'Dhal']
+  const readSides = async id => check(await guest.from('posts').select('side_dishes').eq('id', id).single()).side_dishes
+  const addSides = { ...postChanges, target_photo_path: null, target_side_dishes: sides }
+  assert.deepEqual(await readSides(post), [], 'Existing plates default to no side dishes')
+  assert.ok((await guest.rpc('edit_own_post_with_sides', addSides)).error)
+  assert.equal((await b.client.rpc('edit_own_post_with_sides', addSides)).error?.code, '42501')
+  assert.equal(check(await a.client.rpc('edit_own_post_with_sides', addSides)), null)
+  assert.deepEqual(await readSides(post), sides)
+  const duplicateSides = { ...addSides, target_side_dishes: ['Egg', 'egg'], target_caption: 'Invalid edit' }
+  assert.equal((await a.client.rpc('edit_own_post_with_sides', duplicateSides)).error?.code, '23514')
+  assert.equal((await postDetails()).caption, 'Edited plate', 'Invalid sides roll back the whole edit')
+  assert.equal(check(await a.client.rpc('edit_own_post', postChanges)), null)
+  assert.deepEqual(await readSides(post), sides, 'Older clients preserve saved side dishes')
+
+  const newPlate = { canteen_id: 'wala', food_id: food, rating: 'okay', photo_path: path, side_dishes: sides }
+  const sidePost = check(await a.client.from('posts').insert(newPlate).select('id').single())
+  assert.deepEqual(await readSides(sidePost.id), sides)
+  check(await a.client.from('posts').delete().eq('id', sidePost.id))
+  assert.equal((await a.client.from('posts').insert({ ...newPlate, side_dishes: [' '] })).error?.code, '23514')
+  check(await a.client.rpc('edit_own_post_with_sides', { ...addSides, target_side_dishes: [] }))
+  assert.deepEqual(await readSides(post), [])
+
   replacementPath = a.id + '/' + randomUUID() + '.png'
   check(await a.client.storage.from('photos').upload(replacementPath, png, { contentType: 'image/png' }))
   assert.equal(check(await a.client.rpc('edit_own_post', { ...postChanges, target_photo_path: replacementPath })), path)
@@ -460,21 +482,30 @@ try{
   const reportPayload = { canteen_id: moderatedCanteen, report_type: 'crowd', caption: 'Queue by the entrance' }
   const crowdPhoto = await uploadModerationPhoto()
   const issuePhoto = await uploadModerationPhoto()
+  const otherPhoto = await uploadModerationPhoto()
   assert.ok((await guest.from('posts').insert({ ...reportPayload, photo_path: crowdPhoto })).error, 'Guests cannot submit reports')
   assert.ok((await a.client.from('posts').insert(reportPayload)).error, 'Reports require a photo')
   assert.ok((await a.client.from('posts').insert({ ...reportPayload, photo_path: a.id + '/' + randomUUID() + '.png' })).error,
     'Report photos must exist in Storage')
-  assert.ok((await a.client.from('posts').insert({ ...reportPayload, report_type: 'other', photo_path: crowdPhoto })).error)
+  const otherPayload = { ...reportPayload, report_type: 'food_issue', report_other: true, photo_path: otherPhoto }
+  assert.equal((await a.client.from('posts').insert({ ...otherPayload, caption: ' \t ' })).error?.code, '23514')
+  assert.equal((await a.client.from('posts').insert({ ...otherPayload, report_type: 'crowd' })).error?.code, '23514')
+  assert.equal((await a.client.from('posts').insert({ ...otherPayload, report_type: 'other' })).error?.code, '23514',
+    'Older clients must continue receiving only the report types that they recognize')
   assert.ok((await a.client.from('posts').insert({ ...reportPayload, food_id: moderatedFood, rating: 'avoid', photo_path: crowdPhoto })).error,
     'Canteen reports cannot add plate ratings')
   const crowdReport = check(await a.client.from('posts').insert({ ...reportPayload, photo_path: crowdPhoto }).select('id').single()).id
   const foodIssueReport = check(await a.client.from('posts').insert({
     ...reportPayload, report_type: 'food_issue', caption: 'Problem with lunch', photo_path: issuePhoto,
   }).select('id').single()).id
-  assert.deepEqual(check(await guest.from('posts').select('canteen_id, report_type, food_id, rating, photo_path')
-    .in('id', [crowdReport, foodIssueReport]).order('report_type')), [
-    { canteen_id: moderatedCanteen, report_type: 'crowd', food_id: null, rating: null, photo_path: crowdPhoto },
-    { canteen_id: moderatedCanteen, report_type: 'food_issue', food_id: null, rating: null, photo_path: issuePhoto },
+  const otherReport = check(await a.client.from('posts').insert({
+    ...otherPayload, caption: 'The tap is broken',
+  }).select('id').single()).id
+  assert.deepEqual(check(await guest.from('posts').select('canteen_id, report_type, report_other, food_id, rating, photo_path, caption')
+    .in('id', [crowdReport, foodIssueReport, otherReport]).order('report_type').order('report_other')), [
+    { canteen_id: moderatedCanteen, report_type: 'crowd', report_other: false, food_id: null, rating: null, photo_path: crowdPhoto, caption: reportPayload.caption },
+    { canteen_id: moderatedCanteen, report_type: 'food_issue', report_other: false, food_id: null, rating: null, photo_path: issuePhoto, caption: 'Problem with lunch' },
+    { canteen_id: moderatedCanteen, report_type: 'food_issue', report_other: true, food_id: null, rating: null, photo_path: otherPhoto, caption: 'The tap is broken' },
   ])
   check(await moderator.client.from('likes').insert({ post_id: crowdReport }))
   assert.deepEqual(await readPlateStats(), beforeReports)
@@ -488,6 +519,8 @@ try{
   check(await removeAsModerator(crowdPhoto))
   assert.equal(await hasPhoto(crowdPhoto), false)
   assert.equal(check(await guest.rpc('can_serve_photo', { photo_path: crowdPhoto })), false)
+  assert.deepEqual(check(await moderate(moderator.client, 'posts', otherReport)), [otherPhoto])
+  check(await removeAsModerator(otherPhoto))
 
   await removeAsModerator(sharedPhoto)
   assert.equal(await hasPhoto(sharedPhoto), true, 'The role cannot remove a photo before it is queued')

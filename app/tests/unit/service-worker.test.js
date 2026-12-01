@@ -16,7 +16,7 @@ function worker(id, fetch, buckets = new Map()) {
   const lazy = `/assets/lazy-${id}.js`
   const build = { id, boot: ['/', entry, manifestPath], assets: [entry, lazy] }
   runInNewContext(source.replace('/* @moraplates-build */ null', JSON.stringify(build)), {
-    Response, URL, fetch,
+    Response, URL, File, TransformStream, crypto, fetch,
     self: {
       location: { origin },
       addEventListener: (name, listener) => listeners.set(name, listener),
@@ -29,6 +29,8 @@ function worker(id, fetch, buckets = new Map()) {
         return {
           match: async path => contents.get(path)?.clone(),
           put: async (path, response) => { contents.set(path, response) },
+          keys: async () => [...contents.keys()].map(url => new Request(url, { headers: {} })),
+          delete: async entry => contents.delete(entry.url),
         }
       },
       keys: async () => [...buckets.keys()],
@@ -94,6 +96,53 @@ test('the worker leaves API, remote requests, and unknown chunks to the network'
   for (const path of ['/api', '/api/photo?path=123', '/api/catalog', '/assets/missing.js', 'https://fonts.gstatic.com/example']) {
     assert.equal(await build.dispatch('fetch', request(path, 'navigate')), undefined)
   }
+  assert.equal(build.buckets.size, 0)
+})
+
+test('a gallery share stores a photo locally and survives a shell update', async () => {
+  const { share_target: target } = JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest', import.meta.url)))
+  assert.deepEqual([target.method, target.enctype], ['POST', 'multipart/form-data'])
+  const photo = new File([Uint8Array.of(137, 80, 78, 71)], 'my plate.png', { type: 'image/png' })
+  const body = new FormData()
+  body.append(target.params.files[0].name, photo)
+  const post = new Request(new URL(target.action, origin), { method: 'POST', body })
+  const formNavigation = { url: post.url, method: post.method, headers: post.headers, body: post.body, mode: 'navigate' }
+  const first = worker('first', async () => assert.fail('Shared photos must not be fetched from the network'))
+  const response = await first.dispatch('fetch', formNavigation)
+  assert.equal(response.status, 303)
+  const destination = new URL(response.headers.get('location'))
+  assert.equal(destination.origin, origin)
+  assert.equal(destination.pathname, '/')
+  const token = destination.searchParams.get('shared-photo')
+  assert.match(token, /^\d{13}-[0-9a-f-]{36}$/)
+  const next = worker('next', async () => assert.fail('Unexpected fetch'), first.buckets)
+  await next.dispatch('activate')
+  const cached = next.buckets.get('moraplates-share-inbox').get(`${origin}/share-photo/${token}`)
+  assert.equal(cached.headers.get('content-type'), 'image/png')
+  assert.equal(decodeURIComponent(cached.headers.get('x-photo-name')), photo.name)
+  assert.deepEqual(await cached.arrayBuffer(), await photo.arrayBuffer())
+})
+
+test('the gallery share rejects a non-photo without writing a file', async () => {
+  const build = worker('first', async () => assert.fail('Unexpected fetch'))
+  const body = new FormData()
+  body.append('photo', new File(['text'], 'notes.txt', { type: 'text/plain' }))
+  const post = new Request(`${origin}/share-photo`, { method: 'POST', body })
+  const response = await build.dispatch('fetch', { url: post.url, method: post.method, headers: post.headers, body: post.body, mode: 'navigate' })
+  assert.equal(response.status, 303)
+  assert.equal(new URL(response.headers.get('location')).searchParams.get('shared-photo'), 'error')
+  assert.equal(build.buckets.size, 0)
+})
+
+test('a cross-site form cannot place a photo in the local inbox', async () => {
+  const build = worker('first', async () => assert.fail('Unexpected fetch'))
+  const body = new FormData()
+  body.append('photo', new File([Uint8Array.of(137, 80, 78, 71)], 'plate.png', { type: 'image/png' }))
+  const post = new Request(`${origin}/share-photo`, {
+    method: 'POST', headers: { 'Sec-Fetch-Site': 'cross-site' }, body,
+  })
+  const response = await build.dispatch('fetch', { url: post.url, method: post.method, headers: post.headers, body: post.body, mode: 'navigate' })
+  assert.equal(new URL(response.headers.get('location')).searchParams.get('shared-photo'), 'error')
   assert.equal(build.buckets.size, 0)
 })
 

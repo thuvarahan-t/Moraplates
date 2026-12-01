@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useOutletContext } from 'react-router'
 import { Link } from '../components/NavLinks'
 import FeedSection from '../components/FeedSection'
@@ -11,6 +12,7 @@ import { plural } from '../lib/format'
 const colomboHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', hour: 'numeric', hourCycle: 'h23' })
 
 export default function Home() {
+  const homeRegion = useRef(null)
   const { data } = useHomeData()
   const firstName = useOutletContext()
   const { canteens, foods, platesToday } = data
@@ -21,7 +23,7 @@ export default function Home() {
   const hotCanteen = hot && totalRatings(hot) > 0 && canteens.find(c => c.id === hot.canteenId)
 
   return (
-    <section className="view" id="v-home">
+    <section className="view" id="v-home" ref={homeRegion}>
       <div className="band"><div className="wrap">
         <div className="today">
           <h1>{firstName ? `${greeting}, ${firstName}` : "What's on your plate today?"}</h1>
@@ -40,7 +42,7 @@ export default function Home() {
         <div className="social-layout">
           <div>
             <HomeBanner canteens={canteens} />
-            <FeedSection canteens={canteens} />
+            <FeedSection canteens={canteens} homeRegion={homeRegion} />
           </div>
           <aside className="social-aside"><People compact /></aside>
         </div>
