@@ -20,6 +20,10 @@ npm run dev
 
 With no Supabase keys the app runs on the sample data from the handoff (`src/data/sample.js`).
 
+### Supported browsers
+
+MoraPlates targets current evergreen browsers: Chrome/Edge, Firefox, Safari 15.4+, and iOS Safari / Home Screen PWA. Older engines without native `<dialog>` (Safari &lt;15.4, Firefox &lt;98) are unsupported—no dialog polyfill ships with the app.
+
 ## Configure Helena
 
 Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys). Set `GEMINI_API_KEY` in `app/.env.local` and restart Vite. In Cloudflare, store it as a Worker secret. The assistant requires an existing `@uom.lk` sign-in and uses the configured Supabase public canteen and menu views.

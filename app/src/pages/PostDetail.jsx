@@ -11,6 +11,7 @@ import { queryKey } from '../data/queryCache'
 import { samplePosts, useLikeToggle } from '../data/feed'
 import { SAMPLE_CANTEENS } from '../data/sample'
 import { usePost } from '../lib/post'
+import { setDocumentTitle } from '../lib/documentTitle'
 export default function PostDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -39,6 +40,13 @@ export default function PostDetail() {
       return next
     }, { replace: true, preventScrollReset: true })
   }
+
+  useEffect(() => {
+    const post = posts[0]
+    if (!post) return
+    const label = post.food?.name || 'Plate'
+    setDocumentTitle(`${label} · MoraPlates`)
+  }, [posts])
 
   return <section className="view"><div className="band"><div className="wrap narrow">
     <Link className="back" to="/">Back to feed</Link>

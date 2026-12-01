@@ -3,6 +3,7 @@ import People from '../components/People'
 import PeopleListDialog from '../components/PeopleListDialog'
 import ContentPhoto from '../components/ContentPhoto'
 import ProfileAdminAccount from '../components/ProfileAdminAccount'
+import { PHOTO_ACCEPT } from '../lib/crop'
 import { exportPhoto } from '../lib/photoEdit'
 import { checkAdmin, moderateContent } from '../data/admin'
 import { samplePosts } from '../data/feed'
@@ -47,10 +48,10 @@ export default function Profile() {
     return (
       <section className="view"><div className="band"><div className="wrap narrow">
         <People searchOnly />
-        <div className="card empty rise">
+        <div className="card empty rise profile-guest-cta">
           <h3>You're browsing as a guest</h3>
           <p>Sign in with your university email to post plates, vote and collect badges.</p>
-          <Link className="btn sm" to="/welcome">Sign in</Link>
+          <Link className="btn" to="/welcome">Sign in with @uom.lk</Link>
         </div>
       </div></div></section>
     )
@@ -145,7 +146,7 @@ function OwnProfile({ uid, email, profile, details }) {
         <label className={'avpick' + (uploading ? ' busy' : '')} title="Change profile photo">
           <Avatar name={profile.fullName} url={profile.avatar} />
           <span className="avcam" aria-hidden="true"><CameraIcon size={16} /></span>
-          <input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)pickAvatar(f)}} disabled={uploading} aria-label="Change profile photo" hidden />
+          <input type="file" accept={PHOTO_ACCEPT} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)pickAvatar(f)}} disabled={uploading} aria-label="Change profile photo" hidden />
         </label>
         <div className="who">
           <b>{profile.fullName}{isVerifiedProfile(data.stats) && <VerifiedBadge />}</b>
@@ -198,7 +199,7 @@ function RemoveProfilePhoto({ profile, disabled, onRemoved }) {
   if (!allowed || !avatarPath || avatarPath === removedPath) return null
 
   async function remove() {
-    if (busy || disabled || !(await askConfirm('Remove this profile photo?'))) return
+    if (busy || disabled || !(await askConfirm('Remove this profile photo?', { confirmLabel: 'Remove' }))) return
     setBusy(true)
     try {
       const { storageRemoved } = await moderateContent('profile_avatars', id, avatarPath)

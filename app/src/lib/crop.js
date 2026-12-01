@@ -62,9 +62,24 @@ async function nativeDecode(file) {
 }
 
 /** Chrome and Samsung Internet can't open HEIF, so it is converted in the browser (loaded only when needed). */
+const DECODE_MAX_EDGE = 2400
+
 async function heifDecode(file) {
   const { heicTo }=await import('heic-to')
   return heicTo({ blob:file, type:'bitmap' })
+}
+
+async function cappedBitmap(source) {
+  const w = width(source)
+  const h = height(source)
+  if (!w || !h || Math.max(w, h) <= DECODE_MAX_EDGE) return source
+  if (typeof createImageBitmap !== 'function') return source
+  const scale = DECODE_MAX_EDGE / Math.max(w, h)
+  return createImageBitmap(source, {
+    resizeWidth: Math.max(1, Math.round(w * scale)),
+    resizeHeight: Math.max(1, Math.round(h * scale)),
+    resizeQuality: 'high',
+  })
 }
 
 /** Opens any photo a phone produces. Returns something `drawImage` accepts (an <img> or ImageBitmap). */
@@ -73,15 +88,17 @@ export async function decodePhoto(file) {
   if (file.size>MAX_BYTES) throw new Error('Choose a photo smaller than 100 MB.')
   const head=new Uint8Array(await file.slice(0,64).arrayBuffer())
   const kind=photoKind(head,file.name,file.type)
-  if (!kind) throw new Error('Choose a photo file.')
+  if (!kind) throw new Error('Choose a photo file. JPG, PNG, WebP and HEIC are supported.')
   try {
     // Safari opens HEIF itself; elsewhere the native attempt fails fast and the converter takes over.
-    if (kind==='heif') return await nativeDecode(file).catch(()=>heifDecode(file))
-    return await nativeDecode(file)
+    const decoded = kind==='heif' ? await nativeDecode(file).catch(()=>heifDecode(file)) : await nativeDecode(file)
+    return await cappedBitmap(decoded)
   } catch {
     throw new Error("This photo couldn't be opened. Try a JPG, PNG, WebP or HEIC photo.")
   }
 }
+
+export const PHOTO_ACCEPT = 'image/*,.heic,.heif,image/heic,image/heif'
 
 export function drawCrop(canvas,img,rect,max=1600) {
   const scale=Math.min(1,max/Math.max(rect.width,rect.height))

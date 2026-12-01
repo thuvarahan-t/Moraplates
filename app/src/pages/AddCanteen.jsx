@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { Link } from '../components/NavLinks'
 import MapView, { locate } from '../components/MapView'
 import CropPhoto, { EditPhotoButton } from '../components/CropPhoto'
+import { PHOTO_ACCEPT } from '../lib/crop'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import { BackIcon, CameraIcon, PinIcon } from '../components/icons'
 import { addCanteen, friendly } from '../data/queries'
@@ -89,7 +90,7 @@ export default function AddCanteen() {
           <label className={'pick small' + (pic.processing ? ' busy' : '')}>
             {preview ? <><img src={preview} alt="Canteen" /><span className="chg">Change photo</span></>
               : <><CameraIcon /><span>{pic.processing ? 'Adding photo…' : <>Add a photo of the canteen <em>(optional)</em></>}</span></>}
-            <input type="file" accept="image/*" aria-label="Photo of the canteen" disabled={busy || pic.processing}
+            <input type="file" accept={PHOTO_ACCEPT} aria-label="Photo of the canteen" disabled={busy || pic.processing}
               onChange={e => { const x = e.target.files?.[0]; e.target.value=''; if (x) { setErr(''); pic.pick(x) } }} />
           </label>
           {preview && <EditPhotoButton label="Edit" onClick={pic.openEditor} disabled={busy || pic.processing} />}

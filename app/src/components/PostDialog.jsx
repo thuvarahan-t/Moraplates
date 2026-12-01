@@ -12,7 +12,9 @@ import { useQuery } from '../data/useQuery'
 import { CameraIcon, CloseIcon } from './icons'
 import Dropdown from './Dropdown'
 import CropPhoto, { EditPhotoButton } from './CropPhoto'
+import { PHOTO_ACCEPT } from '../lib/crop'
 import { usePhotoPick } from '../lib/usePhotoPick'
+import { useSwipeDismissHandlers } from '../lib/swipeDismiss'
 import StarRating, { starsToRating } from './StarRating'
 
 const NEW = '__new'
@@ -56,6 +58,10 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   const { photo, preview } = pic
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const swipe = useSwipeDismissHandlers({
+    disabled: busy || pic.editing || pic.processing,
+    onDismiss: () => { if (!busy) dlg.current?.close() },
+  })
 
   // Wait for the access check before treating a missing session as signed out.
   const needsSignIn = supabase && ready && !session
@@ -73,6 +79,24 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
     if (wrongAuthor) { onClose(); return }
     dlg.current?.showModal()
   }, [ready, needsSignIn, wrongAuthor, onClose])
+
+  useEffect(() => {
+    const sheet = dlg.current
+    if (!sheet) return
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const positionSheet = () => {
+      sheet.style.setProperty('--pd-viewport-height', `${viewport.height}px`)
+      sheet.style.setProperty('--pd-viewport-bottom', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`)
+    }
+    positionSheet()
+    viewport.addEventListener('resize', positionSheet)
+    viewport.addEventListener('scroll', positionSheet)
+    return () => {
+      viewport.removeEventListener('resize', positionSheet)
+      viewport.removeEventListener('scroll', positionSheet)
+    }
+  }, [ready, needsSignIn, wrongAuthor])
 
   useEffect(() => {
     if (menuError) setErr("Couldn't load the menu. Check your connection.")
@@ -163,7 +187,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   return (
     <dialog id="dlg" className="pd" ref={dlg} aria-labelledby="dlgT" onClose={onClose} onCancel={e=>{if(busy)e.preventDefault()}} onClick={e => !busy && e.target === dlg.current && dlg.current.close()}>
       <form id="pf" noValidate onSubmit={submit}>
-        <div className="dh">
+        <div className="dh" {...swipe}>
           <h2 id="dlgT">{editPost ? 'Edit your post' : 'Post your plate'}</h2>
           <button type="button" className="x" aria-label="Close" disabled={busy} onClick={() => dlg.current.close()}>
             <CloseIcon />
@@ -177,7 +201,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                 <label className={'pick pf-photo' + (displayedPhoto ? ' has' : '') + (pic.processing ? ' busy' : '')}>
                   {displayedPhoto ? <><img src={displayedPhoto} alt="Your plate" /><span className="chg">Change</span></>
                     : <><CameraIcon /><span>{pic.processing ? 'Adding…' : 'Add photo'}</span></>}
-                  <input type="file" accept="image/*" onChange={pickPhoto} disabled={busy || pic.processing} aria-label="Photo of your plate" />
+                  <input type="file" accept={PHOTO_ACCEPT} onChange={pickPhoto} disabled={busy || pic.processing} aria-label="Photo of your plate" />
                 </label>
                 {preview && <EditPhotoButton onClick={pic.openEditor} disabled={busy || pic.processing} />}
               </div>

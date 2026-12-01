@@ -29,6 +29,10 @@ export function pwaAssets(publicDirectory) {
           for (const dependency of imports) addEntry(dependency)
         }
         addEntry('index.html')
+        // Best-effort: keep common lazy routes in the boot shell so shortcuts degrade less offline.
+        for (const key of Object.keys(manifest)) {
+          if (/(?:^|\/)(?:Canteens|Canteen|Top|Profile|PeoplePage)\.[jt]sx?$/.test(key)) addEntry(key)
+        }
 
         const assets = Object.keys(bundle).filter(path => path.startsWith('assets/')).sort().map(path => `/${path}`)
         const template = await readFile(resolve(publicDirectory, 'sw.js'), 'utf8')

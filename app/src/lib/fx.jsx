@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import { REDUCED_MOTION } from './motion'
 import { CheckIcon } from '../components/icons'
 
@@ -27,14 +28,16 @@ export const centreOf = el => {
 
 export function FxProvider({ children }) {
   const [msg, setMsg] = useState('')
+  const [tone, setTone] = useState('ok')
   const [on, setOn] = useState(false)
   const timer = useRef(0)
 
-  const toast = useCallback(m => {
+  const toast = useCallback((m, options = {}) => {
     setMsg(m)
+    setTone(options.tone === 'error' ? 'error' : 'ok')
     setOn(true)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOn(false), 2400)
+    timer.current = setTimeout(() => setOn(false), options.tone === 'error' ? 3200 : 1800)
   }, [])
 
   const value = useMemo(() => ({ toast, confetti }), [toast])
@@ -42,8 +45,8 @@ export function FxProvider({ children }) {
   return (
     <FxContext.Provider value={value}>
       {children}
-      <div id="toast" className={on ? 'on' : undefined} role="status" aria-live="polite">
-        {msg && <><CheckIcon />{msg}</>}
+      <div id="toast" className={(on ? 'on' : '') + (tone === 'error' ? ' toast-error' : '')} role="status" aria-live="polite">
+        {msg && <>{tone === 'error' ? <AlertTriangle size={18} aria-hidden="true" /> : <CheckIcon />}{msg}</>}
       </div>
     </FxContext.Provider>
   )

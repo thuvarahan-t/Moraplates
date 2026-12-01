@@ -19,7 +19,7 @@ export function useAccountBan(onChanged) {
     const description = banned
       ? `Ban ${label}? This ends their signed-in access and hides their profile and content until an administrator unbans the account.`
       : `Unban ${label}? They can sign in and use the app again.`
-    if (!(await askConfirm(description))) return
+    if (!(await askConfirm(description, { confirmLabel: banned ? 'Ban' : 'Unban' }))) return
 
     setChanging(true)
     try {

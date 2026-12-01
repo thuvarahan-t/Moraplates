@@ -121,9 +121,12 @@ export function AuthProvider({ children }) {
     let live = true
     checkModeration().then(allowed => {
       if (live) setModeration({ userId, allowed: allowed === true })
-    }).catch(() => {})
+    }).catch(error => {
+      if (import.meta.env.DEV) console.error(error)
+      toast("Couldn't verify moderation tools. Check your connection.")
+    })
     return () => { live = false }
-  }, [userId])
+  }, [userId, toast])
 
   useEffect(() => {
     if (!supabase) return

@@ -21,7 +21,7 @@
   font-size: .875rem;
 }
 
-.profile-follows .btn { min-height: 36px }
+.profile-follows .btn { min-height: 44px }
 .profile-follows-retry { align-self: flex-start }
 
 .profile-follow-counts {

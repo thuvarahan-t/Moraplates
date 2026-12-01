@@ -242,7 +242,12 @@ export default function HelenaChat({ accessToken, firstName, studentId, ready, v
             <label htmlFor={fieldId} className="sr">Message Helena</label>
             <textarea ref={field} id={fieldId} rows={1} maxLength={MAX_QUESTION_LENGTH} dir="auto"
               placeholder="Message Helena…" value={draft} enterKeyHint="send"
-              onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+              onChange={event => {
+                setDraft(event.target.value)
+                const node = event.currentTarget
+                node.style.height = 'auto'
+                node.style.height = `${Math.min(92, node.scrollHeight)}px`
+              }} onKeyDown={event => {
                 if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
                 event.preventDefault()
                 event.currentTarget.form.requestSubmit()

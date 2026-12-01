@@ -30,12 +30,14 @@ dialog.cm-dialog[open] {
 .cm-header h2 { font-size: 20px }
 .cm-header h2[tabindex="-1"]:focus { outline: none }
 
+.cm-header { touch-action: none; cursor: grab }
+.cm-header:active { cursor: grabbing }
 .cm-close {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -96,14 +98,15 @@ dialog.cm-dialog[open] {
 .cm-meta small { font: inherit }
 
 .cm-text-button {
-  min-height: 27px;
-  padding: 0;
+  min-height: 44px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: var(--mut);
   font-size: .75rem;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .cm-text-button:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 2px }
@@ -173,8 +176,9 @@ dialog.cm-dialog[open] {
 
 .cm-send {
   flex: none;
-  min-height: 40px;
-  padding: 0 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;

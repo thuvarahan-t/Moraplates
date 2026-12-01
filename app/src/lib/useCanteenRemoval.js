@@ -15,7 +15,7 @@ export function useCanteenRemoval() {
   const [busy, setBusy] = useState(false)
 
   async function perform(action, resources, confirmation, success, notify = toast) {
-    if (busy || !(await askConfirm(confirmation))) return false
+    if (busy || !(await askConfirm(confirmation, { confirmLabel: 'Delete' }))) return false
     setBusy(true)
     try {
       const { storageRemoved } = await action()

@@ -4,6 +4,7 @@ import { createCanteenReport, friendly } from '../data/queries'
 import { useAuth } from '../lib/auth'
 import { tapHaptic } from '../lib/feedback'
 import { useFx } from '../lib/fx'
+import { PHOTO_ACCEPT } from '../lib/crop'
 import { usePhotoPick } from '../lib/usePhotoPick'
 import { useSignInGate } from '../lib/useSignInGate'
 
@@ -104,7 +105,7 @@ export default function CanteenReport({ canteenId, onPosted }) {
               {pic.preview
                 ? <><img src={pic.preview} alt="Report photo preview" /><span className="chg">Change photo</span></>
                 : <><Camera size={22} aria-hidden="true" /><span>{pic.processing ? 'Preparing photo…' : 'Attach a photo'}</span></>}
-              <input type="file" accept="image/*" aria-labelledby={photoLabelId} required onChange={pickPhoto}
+              <input type="file" accept={PHOTO_ACCEPT} aria-labelledby={photoLabelId} required onChange={pickPhoto}
                 disabled={busy || pic.processing} />
             </label>
           </div>

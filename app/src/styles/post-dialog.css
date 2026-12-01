@@ -1,11 +1,14 @@
 /* ---------- Post your plate: compact sheet with a fixed header and an always-visible Post button ---------- */
-dialog#dlg.pd{overflow:hidden;max-height:min(calc(100dvh - 24px),860px);padding:0}
+dialog#dlg.pd{overflow:hidden;max-height:min(calc(var(--pd-viewport-height,100dvh) - 24px),860px);padding:0;bottom:var(--pd-viewport-bottom,0px)}
 dialog#dlg.pd[open]{display:flex;flex-direction:column}
 #dlg.pd #pf{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:0;padding:0}
 #dlg.pd #pf::before{display:none}
 .pd .dh{position:relative;flex:none;padding:14px 14px 10px 20px}
 .pd .dh h2{font-size:23px}
-.pd .x{width:40px;height:40px}
+.pd .x{width:44px;height:44px}
+.pd .dh{touch-action:none;cursor:grab}
+.pd .dh:active{cursor:grabbing}
+.dd-pop.dd-pop-fixed{left:auto;right:auto;animation:none}
 .pf-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 20px 16px;display:flex;flex-direction:column;gap:14px}
 .pf-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));
   background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
@@ -55,7 +58,7 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 .pd .pf-new input{min-height:46px}
 
 /* star rating */
-.stars{gap:5px;--sc:var(--mus)}
+.stars{gap:8px;--sc:var(--mus)}
 .stars.t-avoid{--sc:var(--tom)}.stars.t-okay{--sc:var(--mus)}.stars.t-super{--sc:var(--leaf)}
 .st-wrap{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);
   transition:background .4s,border-color .4s}
@@ -63,7 +66,7 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 .t-okay .st-wrap{background:var(--ob);border-color:color-mix(in srgb,var(--mus) 45%,transparent)}
 .t-super .st-wrap{background:var(--sb);border-color:color-mix(in srgb,var(--leaf) 40%,transparent)}
 .st-row{display:flex;gap:0}
-.st{position:relative;display:grid;place-items:center;width:38px;height:42px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.st{position:relative;display:grid;place-items:center;width:44px;height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .st input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .st-ic{display:grid;place-items:center;border-radius:10px;pointer-events:none}
 .st svg{width:31px;height:31px;fill:color-mix(in srgb,var(--line) 70%,var(--card));stroke:color-mix(in srgb,var(--mut) 40%,transparent);stroke-width:1.2;stroke-linejoin:round;
@@ -95,11 +98,11 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 
 @media(min-width:761px){.pf-top{--ph:150px}}
 @media(max-width:760px){
-  dialog#dlg.pd{max-height:94dvh;padding-bottom:0}
+  dialog#dlg.pd{max-height:min(94dvh,calc(var(--pd-viewport-height,100dvh) - 8px));padding-bottom:0}
   .pd .dh{padding-top:20px}
   .pd .dh::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:9px;background:var(--line)}
   .pf-body{padding:2px 16px 14px;gap:12px}
   .pf-foot{padding-left:16px;padding-right:16px}
 }
-@media(max-width:360px){.pf-top{--ph:96px}.st{width:34px}.st svg{width:28px;height:28px}}
+@media(max-width:360px){.pf-top{--ph:96px}.st{width:44px;height:44px}.st svg{width:28px;height:28px}}
 .dd-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}

@@ -1,11 +1,11 @@
 /* ✏️ on a picked photo: opens the editor */
 .pf-photo-wrap,.photo-pick-wrap{position:relative;display:grid}
-.photo-edit{position:absolute;top:6px;right:6px;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:36px;height:36px;padding:0;
-  border:0;border-radius:50%;background:var(--card);color:var(--brand);box-shadow:0 3px 10px rgba(0,0,0,.22);cursor:pointer;
+.photo-edit{position:absolute;top:6px;right:6px;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:44px;height:44px;padding:0;
+  border:0;border-radius:50%;background:var(--card);color:var(--brand);box-shadow:0 3px 10px rgba(0,0,0,.22);cursor:pointer;touch-action:manipulation;
   animation:peEditIn .45s var(--spring) both;transition:transform .2s var(--spring),background .2s}
 .photo-edit:hover{transform:scale(1.08) rotate(-8deg)}
 .photo-edit:active{transform:scale(.92)}
-.photo-edit.wide{width:auto;height:34px;padding:0 13px 0 11px;border-radius:999px;font-weight:800;font-size:13.5px;top:10px;right:10px}
+.photo-edit.wide{width:auto;min-height:44px;height:44px;padding:0 13px 0 11px;border-radius:999px;font-weight:800;font-size:13.5px;top:10px;right:10px}
 .photo-edit:disabled{opacity:.5;cursor:default}
 @keyframes peEditIn{from{opacity:0;transform:scale(.4) rotate(-30deg)}}
 .pick.busy{pointer-events:none;opacity:.75}

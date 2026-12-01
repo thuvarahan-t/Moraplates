@@ -12,8 +12,13 @@ const emit = () => subs.forEach(fn => fn({ ...state }))
 const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
 export const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
 export const isSafariMac = /Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua) && !isIOS
+export const isFirefox = /Firefox\//.test(ua) && !/Seamonkey\//i.test(ua)
+/** True Safari on iOS (not Chrome/Firefox/in-app browsers). */
+export const isIOSSafari = isIOS && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|DuckDuckGo|Instagram|FBAN|FBAV|Line\//.test(ua)
 export const isStandalone = () =>
   typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
+
+let reloadAfterUpdate = false
 
 export function registerPWA() {
   if (typeof window === 'undefined') return
@@ -54,7 +59,7 @@ export function registerPWA() {
   })
   let reloading = false
   navigator.serviceWorker?.addEventListener('controllerchange', () => {
-    if (reloading || !state.updateReady) return
+    if (reloading || (!reloadAfterUpdate && !state.updateReady)) return
     reloading = true
     location.reload()
   })
@@ -72,6 +77,7 @@ export async function promptInstall() {
 }
 
 export function applyUpdate() {
+  reloadAfterUpdate = true
   state.updateReady?.postMessage('skip-waiting')
 }
 
@@ -85,6 +91,16 @@ export function usePWA() {
   return {
     ...s,
     // What kind of install help this browser can get, or null when it's installed or can't install.
-    installKind: s.installed || isStandalone() ? null : s.prompt ? 'prompt' : isIOS ? 'ios' : isSafariMac ? 'mac-safari' : null,
+    installKind: s.installed || isStandalone()
+      ? null
+      : s.prompt
+        ? 'prompt'
+        : isIOS
+          ? (isIOSSafari ? 'ios' : 'ios-other')
+          : isSafariMac
+            ? 'mac-safari'
+            : isFirefox
+              ? 'firefox'
+              : null,
   }
 }

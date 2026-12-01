@@ -28,12 +28,29 @@ export default function LeafletMap({ campus, points, onOpen, value, onPick, heig
     const m = L.map(box.current, { scrollWheelZoom: false, zoomControl: true }).setView(start, zoom)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      detectRetina: true,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(m)
     layer.current = L.layerGroup().addTo(m)
     m.on('click', e => cb.current.onPick?.({ lat: e.latlng.lat, lng: e.latlng.lng }))
     map.current = m
-    return () => { m.remove(); map.current = null; picker.current = null }
+    const invalidate = () => m.invalidateSize({ pan: false })
+    requestAnimationFrame(invalidate)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', invalidate)
+    viewport?.addEventListener('scroll', invalidate)
+    window.addEventListener('resize', invalidate)
+    const dialog = box.current?.closest('dialog')
+    dialog?.addEventListener('toggle', invalidate)
+    return () => {
+      viewport?.removeEventListener('resize', invalidate)
+      viewport?.removeEventListener('scroll', invalidate)
+      window.removeEventListener('resize', invalidate)
+      dialog?.removeEventListener('toggle', invalidate)
+      m.remove()
+      map.current = null
+      picker.current = null
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

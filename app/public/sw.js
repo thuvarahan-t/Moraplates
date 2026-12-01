@@ -66,6 +66,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification('MoraPlates', {
     body: Object.hasOwn(PUSH_MESSAGES, kind) ? PUSH_MESSAGES[kind] : 'You have a new notification.',
     icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
     tag: /^\d+$/.test(payload?.id) ? `moraplates-${payload.id}` : 'moraplates',
     data: { path: notificationPath(payload?.path) },
   }))
@@ -85,9 +86,22 @@ self.addEventListener('notificationclick', event => {
   })())
 })
 
+// Ask open pages to resubscribe when the browser rotates the push subscription.
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of clients) client.postMessage({ type: 'pushsubscriptionchange' })
+  })())
+})
+
+const NETWORK_TIMEOUT_MS = 3000
+
 async function networkFirst(request, fallbackPath) {
   try {
-    return await fetch(request)
+    const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+      ? AbortSignal.timeout(NETWORK_TIMEOUT_MS)
+      : undefined
+    return await fetch(request, signal ? { signal } : undefined)
   } catch {
     const cache = await caches.open(SHELL).catch(() => null)
     const fallback = await cache?.match(fallbackPath).catch(() => undefined)

@@ -72,6 +72,19 @@ test('mobile tab highlight jumps to the selected tab with reduced motion', async
   expect(Math.abs((await pill.boundingBox()).x - (await profile.boundingBox()).x)).toBeLessThan(1)
 })
 
+test('a long press without sliding still opens the tab', async ({ page }) => {
+  await page.goto('/canteens')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const profile = nav.getByRole('link', { name: 'Profile' })
+  const box = await profile.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(350)
+  await page.mouse.up()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(profile).toHaveAttribute('aria-current', 'page')
+})
+
 test('tapping the active Feed tab returns to the top and refreshes plates', async ({ page }) => {
   await page.goto('/')
   const cards = page.locator('.social-post')

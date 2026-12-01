@@ -187,20 +187,28 @@ input,textarea,select{font-size:16px!important}
   .cbanner-report .closure-box{background:var(--card);border:1px solid var(--line)}
   .band{--band-gutter:12px;padding:16px var(--band-gutter) 24px}
   .band .chips.scroll{margin-inline:calc(-1 * var(--band-gutter));padding-inline:var(--band-gutter)}
-  main{padding-bottom:var(--app-bottom-chrome)}
+  main{padding-bottom:0}
   .hw{padding:8px 14px}
   .social-layout{display:block}
   .social-aside{display:none}
-  .mobile-people{display:block;margin:12px 0}
-  .mobile-people .people-list{display:grid;grid-auto-flow:column;grid-auto-columns:124px;overflow-x:auto;gap:8px;padding:0 0 8px;scroll-snap-type:x proximity}
-  .mobile-people .person{flex-direction:column;justify-content:center;text-align:center;border:1px solid var(--line);min-height:116px;scroll-snap-align:start}
-  .mobile-people .person>span:nth-child(2){flex:none;font-size:12px;line-height:1.3}
-  .mobile-people .person small{font-size:11px}
-  .mobile-people .person-visit{font-size:11px}
-  .today{gap:8px;margin-bottom:16px}
-  .today h1{font-size:27px}
-  .hotbar{padding:10px 12px;border-radius:14px}
-  .hotbar .hi{width:38px;height:38px}
+  .mobile-people{display:none}
+  .today{gap:6px;margin-bottom:10px}
+  .today h1{font-size:24px}
+  .hotbar{padding:8px 10px;border-radius:12px;gap:10px}
+  .hotbar .hi{width:34px;height:34px;border-radius:10px}
+  .hotbar b{font-size:15px}
+  .hotbar .hbt span{font-size:12px}
+  .bnr{margin-bottom:12px;border-radius:16px}
+  .bnr-slide{min-height:clamp(148px,38vw,200px)}
+  .bnr-txt{padding:12px 14px;gap:4px}
+  .bnr-txt h2{font-size:22px}
+  .bnr-txt p{font-size:13px}
+  .mine{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .mine .mb{padding:6px 8px;font-size:11px;gap:4px}
+  .mine .rt{font-size:10px}
+  .pro .stats,.stats{margin-top:10px}
+  .stats{gap:8px}
+  .sec{margin-top:20px;margin-bottom:10px}
   .social-post .pb{padding:10px 12px}
   .social-post .photo{max-height:75vh}
   #feed .posts{gap:12px}
@@ -215,7 +223,7 @@ input,textarea,select{font-size:16px!important}
   .vc-names span{font-size:10px}
   .crop-sliders{grid-template-columns:1fr}
   .crop-preview{max-height:260px}
-  dialog#dlg{max-height:94dvh;padding-bottom:env(safe-area-inset-bottom,0px)}
+  dialog#dlg{max-height:min(94dvh,calc(var(--pd-viewport-height,100dvh) - 8px));padding-bottom:env(safe-area-inset-bottom,0px)}
   .admin-record{flex-wrap:wrap}
   .admin-actions{margin-left:auto}
 }

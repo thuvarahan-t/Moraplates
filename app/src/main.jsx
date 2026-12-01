@@ -6,6 +6,7 @@ import { FxProvider } from './lib/fx'
 import { AuthProvider } from './lib/auth'
 import { configError } from './lib/supabase'
 import { registerPWA } from './lib/pwa'
+import { registerErrorBeacon } from './lib/observability'
 import './styles/global.css'
 import './styles/mobile-social.css'
 import './styles/canteen-navigation.css'
@@ -27,6 +28,7 @@ function ConfigError({ problem }) {
 }
 
 registerPWA()
+registerErrorBeacon()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

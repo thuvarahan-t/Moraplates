@@ -3,6 +3,8 @@ import { Images, LoaderCircle, Navigation, Share2 } from 'lucide-react'
 import CanteenClosure from '../components/CanteenClosure'
 import CanteenPhotoManager from '../components/CanteenPhotoManager'
 import CanteenReport from '../components/CanteenReport'
+import { PHOTO_ACCEPT } from '../lib/crop'
+import { setDocumentTitle } from '../lib/documentTitle'
 import { exportPhoto } from '../lib/photoEdit'
 import { shareLink, canteenDirectionsLink } from '../lib/share'
 import { supabase } from '../lib/supabase'
@@ -79,6 +81,9 @@ export default function Canteen() {
   const postsRef = useRef(posts)
   postsRef.current = posts
   useEffect(() => { setPosts(latestPosts ?? []) }, [latestPosts])
+  useEffect(() => {
+    if (data?.canteen?.name) setDocumentTitle(`${data.canteen.name} · MoraPlates`)
+  }, [data?.canteen?.name])
   const toggleLike = useLikeToggle(postsRef, setPosts)
 
   if (loading && !data) return <section className="view"><div className="band"><div className="wrap"><Back /><Loader label="Loading canteen" /></div></div></section>
@@ -209,7 +214,7 @@ export default function Canteen() {
             onClick={choosePhoto}>
             {photoBusy ? <LoaderCircle className="canteen-photo-spinner" size={19} aria-hidden="true" /> : <CameraIcon size={19} />}
           </button>
-          <input ref={photoInput} type="file" accept="image/*" aria-label="Add canteen photo" disabled={photoBusy} hidden
+          <input ref={photoInput} type="file" accept={PHOTO_ACCEPT} aria-label="Add canteen photo" disabled={photoBusy} hidden
             onChange={e => {
               const file = e.currentTarget.files?.[0]
               e.currentTarget.value = ''

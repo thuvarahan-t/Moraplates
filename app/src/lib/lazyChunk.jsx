@@ -19,6 +19,7 @@ export async function loadChunk(importChunk) {
         // The manual retry is available when the browser blocks session storage.
       }
     }
+    try { dispatchEvent(new CustomEvent('moraplates:chunk-error')) } catch { /* ignore */ }
     throw new ChunkLoadError("Couldn't load this part of MoraPlates. Check your connection and try again.", { cause: error })
   }
 }

@@ -11,6 +11,7 @@ import { Link } from './NavLinks'
 import Avatar from './Avatar'
 import { askConfirm } from './ConfirmDialog'
 import { CloseIcon } from './icons'
+import { useSwipeDismissHandlers } from '../lib/swipeDismiss'
 import '../styles/comments.css'
 
 function groupComments(list) {
@@ -42,6 +43,7 @@ export default function Comments({ postId, commentId, onClose, onCount }) {
   const backdropPress = useRef(false)
   const title = useId()
   const close = () => dialog.current?.close()
+  const swipe = useSwipeDismissHandlers({ onDismiss: close })
 
   useEffect(() => {
     const sheet = dialog.current
@@ -69,7 +71,7 @@ export default function Comments({ postId, commentId, onClose, onCount }) {
     <dialog className="cm-dialog" ref={dialog} onClose={onClose} aria-labelledby={title}
       onPointerDown={event => { backdropPress.current = event.target === event.currentTarget }}
       onClick={event => { if (backdropPress.current && event.target === event.currentTarget) close() }}>
-      <header className="cm-header">
+      <header className="cm-header" {...swipe}>
         <h2 id={title} ref={heading} tabIndex={-1}>Comments</h2>
         <button className="cm-close" type="button" aria-label="Close comments" onClick={close}><CloseIcon size={20} /></button>
       </header>
@@ -177,7 +179,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
   const remove = async ({ id, userId }) => {
     const own = userId === session?.user?.id
     if (busy || (!own && !allowed)) return
-    if (!own && !(await askConfirm('Delete this comment? This cannot be undone.'))) return
+    if (!(await askConfirm('Delete this comment? This cannot be undone.', { confirmLabel: 'Delete' }))) return
     setBusy(true)
     setWriteError('')
     try {

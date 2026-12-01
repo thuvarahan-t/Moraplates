@@ -11,7 +11,7 @@ html:has(.helena-panel[open]) {
 }
 
 .helena-launcher {
-  z-index: 35;
+  z-index: 42;
   bottom: var(--helena-floor);
   display: grid;
   place-items: center;
@@ -23,10 +23,21 @@ html:has(.helena-panel[open]) {
   cursor: pointer;
   touch-action: manipulation;
 }
+/* Keep the launcher clear of the install card and Profile tab on narrow screens. */
+@media (max-width: 759px) {
+  .helena-launcher {
+    right: max(calc(var(--helena-edge) + 8px), env(safe-area-inset-right, 0px));
+  }
+  html:has(.pwa-card) .helena-launcher {
+    bottom: calc(var(--helena-floor) + 92px);
+    right: max(calc(var(--helena-edge) + 28px), env(safe-area-inset-right, 0px));
+  }
+}
 
 .helena-launcher:hover { border-color: var(--brand); }
 
 dialog.helena-panel {
+  z-index: 55;
   --helena-bottom: max(var(--helena-floor), calc(var(--helena-keyboard, 0px) + 8px));
   right: max(var(--helena-edge), env(safe-area-inset-right, 0px));
   bottom: var(--helena-bottom);
@@ -140,8 +151,8 @@ dialog.helena-panel[open] {
 }
 
 .helena-suggestion {
-  min-height: 36px;
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 5px 12px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--card);

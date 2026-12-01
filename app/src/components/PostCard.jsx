@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ImageOff, MapPin, Share2, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { ImageOff, MapPin, MoreHorizontal, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { Link } from './NavLinks'
 import Dish from './Dish'
 import Comments from './Comments'
 import ContentPhoto from './ContentPhoto'
 import PeopleListDialog from './PeopleListDialog'
 import { askConfirm } from './ConfirmDialog'
-import { CommentIcon, ForkKnifeIcon, HeartIcon, PencilIcon, SparkIcon } from './icons'
+import { CommentIcon, ForkKnifeIcon, HeartIcon, PencilIcon, ShareIcon, SparkIcon } from './icons'
 import { plural, RATING, timeAgo } from '../lib/format'
 import Avatar from './Avatar'
 import VerifiedBadge from './VerifiedBadge'
@@ -142,7 +142,7 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
   const remove = async (photoOnly = false) => {
     if (busy || (photoOnly ? !canDeletePhoto : !canDeletePost)) return
     const target = photoOnly ? 'this photo' : photo ? 'this post and its photo' : 'this post'
-    if (!(await askConfirm(`Delete ${target}? This cannot be undone.`))) return
+    if (!(await askConfirm(`Delete ${target}? This cannot be undone.`, { confirmLabel: 'Delete' }))) return
     setBusy(true)
     try {
       const { storageRemoved } = photoOnly
@@ -185,12 +185,30 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
         </div>
       </div>
       {!reportTitle && <span className={'rt '+cls}>{label}</span>}
-      {canDeletePost && <div className="post-manage-actions" role="group" aria-label={own ? 'Manage your post' : 'Manage post'}>
-        {own && !reportTitle && <button type="button" className="social-icon" disabled={busy} aria-label="Edit your post" title="Edit your post" onClick={() => openPostEdit(post)}>
-          <PencilIcon size={19} />
-        </button>}
-        <button type="button" className="social-icon" disabled={busy} aria-label={own ? 'Delete your post' : 'Delete post'} title="Delete post" onClick={() => remove()}><Trash2 size={19} /></button>
-      </div>}
+      {canDeletePost && <details className="post-manage-menu" onToggle={e => {
+        if (!e.currentTarget.open) return
+        const menu = e.currentTarget
+        const close = ev => {
+          if (menu.contains(ev.target)) return
+          menu.open = false
+          document.removeEventListener('pointerdown', close)
+        }
+        document.addEventListener('pointerdown', close)
+      }}>
+        <summary aria-label={own ? 'Manage your post' : 'Manage post'} title="Manage post">
+          <MoreHorizontal size={20} aria-hidden="true" />
+        </summary>
+        <div className="post-manage-panel" role="group">
+          {own && !reportTitle && <button type="button" disabled={busy} onClick={e => {
+            e.currentTarget.closest('details').open = false
+            openPostEdit(post)
+          }}><PencilIcon size={18} /> Edit</button>}
+          <button type="button" disabled={busy} onClick={e => {
+            e.currentTarget.closest('details').open = false
+            remove()
+          }}><Trash2 size={18} /> Delete</button>
+        </div>
+      </details>}
     </div>{canteen && <Link className="post-location" to={'/canteens/'+canteen.id}><MapPin size={15}/>{canteen.name}</Link>}</div>
     {reportTitle && <div className="canteen-report-banner">
       <ReportIcon size={20} aria-hidden="true" />
@@ -215,8 +233,8 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
           ) : <span className="post-like-count" aria-label={plural(post.likes, 'like')}>{post.likes.toLocaleString()}</span>}
         </div>
         <button className="like" aria-haspopup="dialog" aria-label="Comments" onClick={() => setOpen(true)}><CommentIcon/><span>{commentCount}</span></button>
-        <button className="like" aria-label="Share post" onClick={()=>share('/posts/'+post.id)}><Share2 size={21}/><span>Share</span></button>
-        {canteen && <button className="social-icon location-share" aria-label="Share canteen location" onClick={()=>share(canteenMapLink(canteen))}><MapPin size={20}/></button>}
+        <button className="like" aria-label="Share post" onClick={()=>share('/posts/'+post.id)}><ShareIcon size={21}/><span>Share</span></button>
+        {canteen && <button className="like location-share" aria-label={`Open ${canteen.name} on the map`} onClick={()=>share(canteenMapLink(canteen))}><MapPin size={20}/></button>}
       </div>
       {!reportTitle && <>
         <div className="post-food"><b>{post.food.name}</b><span>Rs {post.food.price}</span></div>

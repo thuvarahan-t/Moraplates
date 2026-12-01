@@ -97,6 +97,12 @@ export default function NotificationBell() {
   const unread = data.unreadCount
   const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'
 
+  useEffect(() => {
+    if (!('setAppBadge' in navigator)) return
+    if (unread > 0) navigator.setAppBadge(unread).catch(() => {})
+    else navigator.clearAppBadge?.().catch(() => {})
+  }, [unread])
+
   return (
     <>
       <button className="social-icon notification-bell" type="button" aria-label={label} title="Notifications"

@@ -123,21 +123,51 @@ export default function Admin(){
   const save=async e=>{
     e.preventDefault()
     if(busy)return
-    if (kind === 'canteens' && draft.closes_minute <= draft.opens_minute) {
-      toast('Closing time must be after opening time')
-      return
+    if (kind === 'canteens') {
+      if (draft.closes_minute == null || draft.opens_minute == null) {
+        toast('Set opening and closing times')
+        return
+      }
+      if (draft.closes_minute <= draft.opens_minute) {
+        toast('Closing time must be after opening time')
+        return
+      }
+      const hasLat = draft.lat !== '' && draft.lat != null
+      const hasLng = draft.lng !== '' && draft.lng != null
+      if (hasLat !== hasLng) {
+        toast('Latitude and longitude must both be set, or both left blank')
+        return
+      }
+      if (hasLat && (Number.isNaN(Number(draft.lat)) || Number.isNaN(Number(draft.lng)))) {
+        toast('Enter valid latitude and longitude numbers')
+        return
+      }
+    }
+    if (kind === 'foods') {
+      const price = Number(draft.price)
+      if (!Number.isInteger(price) || price < 1 || price > 5000) {
+        toast('Price must be a whole number between Rs 1 and Rs 5000')
+        return
+      }
     }
     setBusy(true)
     try{await adminSave(kind,draft);setDraft(null);change();toast('Record saved')}
     catch(e){toast(e.message)}finally{setBusy(false)}
   }
   const remove=async row=>{
-    if(busy||!(await askConfirm('Delete this record? Deleting a canteen or food also deletes dependent posts, ratings and votes. This cannot be undone.')))return
+    const label = title(row) || 'this record'
+    const copy = kind === 'canteens'
+      ? `Delete canteen “${label}”? This also deletes its foods, posts, ratings and votes. This cannot be undone.`
+      : kind === 'foods'
+        ? `Delete food “${label}”? Related posts and ratings are removed too. This cannot be undone.`
+        : `Delete ${config.label.slice(0, -1).toLowerCase()} “${label}”? This cannot be undone.`
+    if(busy||!(await askConfirm(copy,{confirmLabel:'Delete'})))return
     setBusy(true)
     try{const ok=await adminDelete(kind,row);setDraft(null);change();toast(ok?'Record deleted':'Record deleted; photo cleanup needs attention')}
     catch(e){toast(e.message)}finally{setBusy(false)}
   }
   if(admin.loading)return <section className="view"><Loader label="Checking admin access"/></section>
+  if(admin.error)return <section className="view"><div className="band"><div className="wrap narrow"><div className="card empty"><h3>Couldn't verify admin access</h3><p>Check your connection and try again.</p><button className="btn sm" type="button" onClick={admin.reload}>Retry</button><Link className="btn sm ghost" to="/profile">Back to profile</Link></div></div></div></section>
   if(!admin.allowed)return <section className="view"><div className="band"><div className="wrap narrow"><div className="card empty"><h3>Admin access required</h3><p>This area is restricted to approved administrators.</p><Link className="btn sm" to="/profile">Back to profile</Link></div></div></div></section>
   return <section className="view"><div className="band"><div className="wrap narrow">
     <Link className="back" to="/profile">Back to profile</Link>
@@ -146,7 +176,7 @@ export default function Admin(){
     {kind === 'accounts' ? <AdminAccounts /> : <>
     {config.create && <button className="btn sm" onClick={()=>setDraft(newRecord(kind))} disabled={busy}><Plus size={18}/>Add record</button>}
     {draft && <form className="card admin-editor" onSubmit={save}><h3>{draft.id?'Edit record':'New record'}</h3>
-      {config.fields.map(([key,label,type])=><label className="fl" key={key}><span>{label}</span>{type==='rating'?<select value={draft[key]||'super'} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}>{['super','okay','avoid'].map(v=><option key={v}>{v}</option>)}</select>:<input type={type||'text'} step={type==='number'?'any':undefined} disabled={busy||(kind==='foods'&&key==='canteen_id'&&!!draft.id)} value={draft[key]??''} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/>}</label>)}
+      {config.fields.map(([key,label,type])=><label className="fl" key={key}><span>{label}</span>{type==='rating'?<select value={draft[key]||'super'} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}>{['super','okay','avoid'].map(v=><option key={v}>{v}</option>)}</select>:<input type={type||'text'} inputMode={key==='price'?'numeric':type==='number'?'decimal':undefined} step={key==='price'?1:type==='number'?'any':undefined} min={key==='price'?1:undefined} max={key==='price'?5000:undefined} disabled={busy||(kind==='foods'&&key==='canteen_id'&&!!draft.id)} value={draft[key]??''} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))} required={kind==='foods'&&key==='price'}/>}</label>)}
       {kind === 'canteens' && <>
         <fieldset className="admin-schedule" disabled={busy}>
           <legend>Daily hours (Colombo time)</legend>
@@ -169,7 +199,7 @@ export default function Admin(){
     <div className="admin-records">{rows?.map(r=><article className="card admin-record" key={recordKey(r)}>
       {r.photo_path&&<ContentPhoto src={photoUrl(r.photo_path)} alt="" loading="lazy"/>}
       <div><b>{title(r)||'Record'}</b><small>{summary(r)}</small><small className="admin-id">{recordKey(r)}</small></div>
-      <div className="admin-actions">{config.fields&&!r.report_type&&<button className="social-icon" disabled={busy} aria-label="Edit record" onClick={()=>setDraft(editRecord(kind, r))}><Pencil size={18}/></button>}{!config.keep&&<button className="social-icon danger" disabled={busy} aria-label="Delete record" onClick={()=>remove(r)}><Trash2 size={18}/></button>}</div>
+      <div className="admin-actions">{config.fields&&!r.report_type&&<button className="social-icon" disabled={busy} aria-label={`Edit ${title(r)||'record'}`} onClick={()=>setDraft(editRecord(kind, r))}><Pencil size={18}/></button>}{!config.keep&&<button className="social-icon danger" disabled={busy} aria-label={`Delete ${title(r)||'record'}`} onClick={()=>remove(r)}><Trash2 size={18}/></button>}</div>
     </article>)}</div>
     <div className="cacts"><button className="btn ghost sm" disabled={busy||offset===0} onClick={()=>setOffset(o=>Math.max(0,o-50))}>Previous</button><span>Page {offset/50+1}</span><button className="btn ghost sm" disabled={busy||rows?.length!==50} onClick={()=>setOffset(o=>o+50)}>Next</button></div>
     </>}

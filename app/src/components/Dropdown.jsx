@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons'
 
 const norm = s => (s ?? '').toString().toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim()
@@ -44,19 +44,69 @@ export default function Dropdown({
   // Close when tapping anywhere else.
   useEffect(() => {
     if (!open) return
-    const away = e => { if (!box.current?.contains(e.target)) setOpen(false) }
+    const away = e => {
+      if (box.current?.contains(e.target) || pop.current?.contains(e.target)) return
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
   }, [open])
 
   useEffect(() => { if (openSignal && !disabled) setOpen(true) }, [openSignal]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // On open: highlight the chosen option, bring the list into view, focus search where a keyboard is likely.
+  // Fixed panel so overflow:hidden ancestors (post dialog body) cannot clip the list.
+  useLayoutEffect(() => {
+    const panel = pop.current
+    const trigger = btn.current
+    if (!open || !panel || !trigger) return
+    const place = () => {
+      const r = trigger.getBoundingClientRect()
+      const width = Math.max(r.width, Math.min(320, window.innerWidth - 16))
+      let left = r.left
+      if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - width)
+      if (left < 8) left = 8
+      panel.classList.add('dd-pop-fixed')
+      panel.style.position = 'fixed'
+      panel.style.left = `${left}px`
+      panel.style.right = 'auto'
+      panel.style.width = `${width}px`
+      panel.style.zIndex = '80'
+      panel.style.maxHeight = ''
+      // Measure after horizontal placement, then flip above if needed.
+      const ph = panel.getBoundingClientRect().height || 240
+      const below = r.bottom + 6
+      const above = r.top - ph - 6
+      const fitsBelow = below + ph <= window.innerHeight - 8
+      panel.style.top = `${fitsBelow ? below : Math.max(8, above)}px`
+      panel.style.maxHeight = `${Math.min(320, fitsBelow ? window.innerHeight - below - 8 : r.top - 14)}px`
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', place)
+    viewport?.addEventListener('scroll', place)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+      viewport?.removeEventListener('resize', place)
+      viewport?.removeEventListener('scroll', place)
+      panel.classList.remove('dd-pop-fixed')
+      panel.style.position = ''
+      panel.style.left = ''
+      panel.style.right = ''
+      panel.style.width = ''
+      panel.style.top = ''
+      panel.style.zIndex = ''
+      panel.style.maxHeight = ''
+    }
+  }, [open, items])
+
+  // On open: highlight the chosen option, focus search where a keyboard is likely.
   useEffect(() => {
     if (!open) { setQuery(''); return }
     setHi(Math.max(0, options.findIndex(o => o.value === value)))
     requestAnimationFrame(() => {
-      pop.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
       if (searchable && matchMedia('(pointer: fine)').matches) search.current?.focus({ preventScroll: true })
     })
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -102,7 +102,7 @@ export async function fetchPosts(viewerId, { canteenId, foodId, authorId, postId
     withFollowing && viewerId ? supabase.from('profile_follows').select('followed_id').eq('follower_id', viewerId).in('followed_id', authorIds) : null,
   ]) : [{ data: [] }, { data: [] }, null]
   const mine = new Set(check(likes).map(l => l.post_id))
-  if (badgeStats.error) console.warn('Post author badges unavailable', badgeStats.error.message)
+  if (badgeStats.error && import.meta.env.DEV) console.warn('Post author badges unavailable', badgeStats.error.message)
   const verified = new Set((badgeStats.data ?? []).filter(isVerifiedProfile).map(r => r.user_id))
   const followed = follows?.data && new Set(follows.data.map(row => row.followed_id))
   return rows.map(r => ({
@@ -281,7 +281,7 @@ export async function addCanteen(userId, { name, location, lat, lng, opensAt, cl
     name, location, lat, lng, opens_at: opensAt, closes_at: closesAt, known_for: knownFor || null,
   }).select('id').single())
   let photoError=false
-  if (photo) try{await addCanteenPhoto(userId,row.id,photo)}catch(e){console.warn(e);photoError=true}
+  if (photo) try{await addCanteenPhoto(userId,row.id,photo)}catch(e){if(import.meta.env.DEV)console.warn(e);photoError=true}
   return {id:row.id,photoError}
 }
 

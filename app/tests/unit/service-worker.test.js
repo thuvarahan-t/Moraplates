@@ -10,13 +10,14 @@ const html = text => new Response(text, { headers: { 'Content-Type': 'text/html'
 const script = text => new Response(text, { headers: { 'Content-Type': 'text/javascript' } })
 const manifest = name => new Response(JSON.stringify({ name }), { headers: { 'Content-Type': 'application/manifest+json' } })
 
-function worker(id, fetch, buckets = new Map()) {
+function worker(id, fetchImpl, buckets = new Map()) {
   const listeners = new Map()
   const entry = `/assets/index-${id}.js`
   const lazy = `/assets/lazy-${id}.js`
   const build = { id, boot: ['/', entry, manifestPath], assets: [entry, lazy] }
   runInNewContext(source.replace('/* @moraplates-build */ null', JSON.stringify(build)), {
-    Response, URL, fetch,
+    Response, URL, AbortSignal,
+    fetch: (input, init) => fetchImpl(input, init),
     self: {
       location: { origin },
       addEventListener: (name, listener) => listeners.set(name, listener),
@@ -95,6 +96,24 @@ test('the worker leaves API, remote requests, and unknown chunks to the network'
     assert.equal(await build.dispatch('fetch', request(path, 'navigate')), undefined)
   }
   assert.equal(build.buckets.size, 0)
+})
+
+test('networkFirst falls back to the shell when the network hangs past the timeout', async () => {
+  const build = worker('first', async (input, init) => {
+    const path = typeof input === 'string' ? input : new URL(input.url).pathname
+    if (path === '/' || path === build.entry || path === manifestPath) {
+      if (path === '/') return html('<meta content="first">')
+      if (path === build.entry) return script('boot')
+      return manifest('first')
+    }
+    return new Promise((_, reject) => {
+      const abort = () => reject(Object.assign(new Error('aborted'), { name: 'TimeoutError' }))
+      if (init?.signal?.aborted) return abort()
+      init?.signal?.addEventListener('abort', abort, { once: true })
+    })
+  })
+  await build.dispatch('install')
+  assert.match(await (await build.dispatch('fetch', request('/canteens', 'navigate'))).text(), /first/)
 })
 
 test('the worker skips HTML fallbacks for chunks and rejects an incompatible shell during installation', async () => {

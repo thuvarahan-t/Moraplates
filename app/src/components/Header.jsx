@@ -53,7 +53,7 @@ export default function Header() {
           <span className="ind" aria-hidden="true" ref={ind} />
           {TABS.map(t => <NavLink key={t.to} to={t.to} end={t.end}>{t.label}</NavLink>)}
         </nav>
-        {supabase && signedOut && <Link className="btn sm ghost" to="/welcome">Sign in</Link>}
+        {supabase && signedOut && <Link className="btn sm ghost hw-signin" to="/welcome">Sign in</Link>}
         <button className="btn sm" onClick={openPost}><PlusIcon />Post your plate</button>
         {supabase && signedIn && <NotificationBell key={session.user.id} />}
         <Link className="me" to={signedOut ? '/welcome' : '/profile'}

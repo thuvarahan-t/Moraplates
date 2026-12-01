@@ -7,9 +7,11 @@
 .post-author-link:hover { text-decoration: underline; text-underline-offset: 3px }
 .post-author-follow {
   flex: none;
-  min-height: 24px;
-  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--brand);
   font: inherit;
@@ -17,7 +19,54 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
 }
+.post-manage-menu { position: relative; flex: none }
+.post-manage-menu summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.post-manage-menu summary::-webkit-details-marker { display: none }
+.post-manage-menu[open] summary { background: var(--chip); color: var(--brand) }
+.post-manage-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.post-manage-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.post-manage-panel button:hover { background: var(--chip) }
+.post-manage-panel button:disabled { opacity: .55; cursor: default }
+.acts { flex-wrap: wrap }
+.acts .like { min-height: 44px }
 .post-author-follow:hover { text-decoration: underline }
 .post-author-follow:disabled { opacity: .55; cursor: default }
 .post-media-wrap { position: relative }

@@ -109,7 +109,13 @@ export default function BottomNav() {
     setPreview(null)
     const nav = event.currentTarget
     const rect = nav.getBoundingClientRect()
-    if (select && hold.moved && event.clientY >= rect.top - 48 && event.clientY <= rect.bottom + 24) {
+    // Long-press without a slide is still a tap — only scrub navigates via finish().
+    if (!hold.moved) {
+      suppressClick.current = false
+      placeActivePill(nav)
+      return
+    }
+    if (select && event.clientY >= rect.top - 48 && event.clientY <= rect.bottom + 24) {
       const target = hold.tabs.find(tab => tab.path === hold.target)
       placePill(nav, target.center - target.width / 2, target.width)
       if (nav.querySelector('a[aria-current="page"]')?.dataset.tab !== target.path) navigate(target.path)

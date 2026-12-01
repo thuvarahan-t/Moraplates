@@ -165,8 +165,10 @@ export default function ForgotPassword({ initialUser = '', onBack, onDone }) {
             <h2>Choose a new password</h2>
             <p>Code accepted. Pick a new password for <b className="fp-mail">{email}</b>.</p>
           </div>
-          {/* lets password managers save the new password against the right account */}
-          <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+          <label className="fl">
+            <span>University email</span>
+            <input type="email" name="username" autoComplete="username" value={email} readOnly />
+          </label>
           <PasswordInput id="fp-new" label={<>New password <em>at least 6 characters</em></>} value={password} autoFocus
             onChange={v => { setPassword(v); setErr('') }} />
           <PasswordInput id="fp-confirm" label="Type it again" value={confirm} onChange={v => { setConfirm(v); setErr('') }} />
