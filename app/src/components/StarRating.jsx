@@ -5,11 +5,11 @@ import { confetti } from '../lib/fx'
 export const starsToRating = n => (n >= 4 ? 'super' : n === 3 ? 'okay' : 'avoid')
 
 const VERDICT = {
-  1: ['avoid', '😖', 'Avoid', 'Never again'],
-  2: ['avoid', '😕', 'Avoid', 'Not worth it'],
+  1: ['avoid', '😖', 'Terrible', 'Never again'],
+  2: ['avoid', '😕', 'Poor', 'Not worth it'],
   3: ['okay', '🙂', 'Okay', "It's fine"],
-  4: ['super', '😋', 'Super', 'Really good'],
-  5: ['super', '🤩', 'Super', 'Must try!'],
+  4: ['super', '😋', 'Good', 'Really good'],
+  5: ['super', '🤩', 'Excellent', 'Must try!'],
 }
 
 const Star = () => (
