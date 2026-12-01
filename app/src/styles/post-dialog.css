@@ -13,6 +13,8 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 @keyframes pfShake{25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
 .pd .pf-foot .btn{min-height:50px}
 .pd .pf-keep-photo{align-self:flex-start}
+.pf-discard{align-self:center;min-height:44px}
+.pf-draft-warning{margin:0;text-align:center;font-size:13px;color:var(--mut)}
 
 /* small uppercase labels, the same for every section */
 .pd .fl{flex:none;gap:5px}

@@ -59,6 +59,10 @@ test('one main dish can be posted with optional sides, then edited without chang
   await dialog.getByLabel('Side dish 1', { exact: true }).fill('  Egg  ')
   await dialog.getByRole('button', { name: 'Add side dish', exact: true }).click()
   await dialog.getByLabel('Side dish 2', { exact: true }).fill('Dhal')
+  await page.reload()
+  await page.getByRole('button', { name: 'Post your plate', exact: true }).last().click()
+  await expect(dialog.getByLabel('Side dish 1', { exact: true })).toHaveValue('  Egg  ')
+  await expect(dialog.getByLabel('Side dish 2', { exact: true })).toHaveValue('Dhal')
 
   const image = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="orange"/></svg>'
   await dialog.getByLabel('Photo of your plate', { exact: true }).setInputFiles({

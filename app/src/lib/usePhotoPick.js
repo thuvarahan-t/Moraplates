@@ -6,10 +6,9 @@ import { loadChunk } from './lazyChunk'
  * form needs a fixed shape); the editor opens only from the ✏️ button. The original file is kept so every
  * edit starts from full quality, and the last edit state is kept so reopening carries on from it.
  */
-export function usePhotoPick({ fixedAspect, max = 1600 } = {}) {
-  const [original, setOriginal] = useState(null)
-  const [edit, setEdit] = useState(null)
-  const [photo, setPhoto] = useState(null)
+export function usePhotoPick({ fixedAspect, max = 1600, onSelectionChange } = {}) {
+  const [selection, setSelection] = useState(null)
+  const { original = null, edit = null, photo = null } = selection ?? {}
   const [preview, setPreview] = useState(null)
   const [editing, setEditing] = useState(false)
   const [processing, setProcessing] = useState(false)
@@ -28,26 +27,38 @@ export function usePhotoPick({ fixedAspect, max = 1600 } = {}) {
     try {
       const { exportPhoto } = await loadChunk(() => import('./photoEdit'))
       const ready = await exportPhoto(file, { fixedAspect, max })
-      setOriginal(file); setEdit(null); setPhoto(ready)
+      const next = { original: file, edit: null, photo: ready }
+      await onSelectionChange?.(next)
+      setSelection(next)
     } catch (e) {
       setError(e.message)
     } finally {
       setProcessing(false)
     }
-  }, [fixedAspect, max])
+  }, [fixedAspect, max, onSelectionChange])
 
   return {
     photo, preview, original, edit, editing, processing, error, pick,
+    restore: setSelection,
     reset: () => {
-      setOriginal(null)
-      setEdit(null)
-      setPhoto(null)
+      setSelection(null)
       setPreview(null)
       setEditing(false)
       setError('')
+      void onSelectionChange?.(null)
     },
     openEditor: () => setEditing(true),
     closeEditor: () => setEditing(false),
-    finishEdit: (file, state) => { setPhoto(file); setEdit(state); setEditing(false) },
+    finishEdit: async (file, state) => {
+      if (onSelectionChange) setProcessing(true)
+      const next = { original, edit: state, photo: file }
+      try {
+        await onSelectionChange?.(next)
+        setSelection(next)
+        setEditing(false)
+      } finally {
+        if (onSelectionChange) setProcessing(false)
+      }
+    },
   }
 }

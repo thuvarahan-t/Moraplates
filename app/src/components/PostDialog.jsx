@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -12,6 +12,7 @@ import { CameraIcon, CloseIcon } from './icons'
 import Dropdown from './Dropdown'
 import CropPhoto, { EditPhotoButton } from './CropPhoto'
 import { usePhotoPick } from '../lib/usePhotoPick'
+import { usePostDraft } from '../lib/usePostDraft'
 import StarRating, { starsToRating } from './StarRating'
 import SideDishes from './SideDishes'
 
@@ -36,45 +37,78 @@ function friendly(e) {
   return e?.message || 'Something went wrong. Try again.'
 }
 
-export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) {
+export default function PostDialog(props) {
+  const { request, onClose } = props
+  const { ready, session } = useAuth()
+  const { toast } = useFx()
+  const navigate = useNavigate()
+  const editPost = request.post
+  const userId = session?.user.id
+  const needsSignIn = ready && !!supabase && !session
+  const wrongAuthor = !!editPost && !!session && userId !== editPost.userId
+
+  useEffect(() => {
+    if (needsSignIn) {
+      onClose()
+      navigate('/welcome')
+      toast(editPost ? 'Sign in with your @uom.lk email to edit your post' : 'Sign in with your @uom.lk email to post')
+    } else if (wrongAuthor) {
+      onClose()
+    }
+  }, [needsSignIn, wrongAuthor, onClose, navigate, toast, editPost])
+
+  if (!ready || needsSignIn || wrongAuthor) return null
+  const owner = userId ?? 'demo'
+  return <PostComposer key={`${owner}:${editPost?.id ?? 'new'}`} {...props} owner={owner} session={session} />
+}
+
+function PostComposer({ request, onClose, onPosted, onFoodAdded, owner, session }) {
   const dlg = useRef(null)
   const submitBtn = useRef(null)
   const nameInput = useRef(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { session } = useAuth()
   const { toast, confetti } = useFx()
   const editPost = request.post
 
-  const [canteenId, setCanteenId] = useState(request.canteenId)
-  const [foodId, setFoodId] = useState(request.foodId)
+  const draft = usePostDraft(editPost ? null : owner, {
+    canteenId: request.canteenId,
+    foodId: request.foodId,
+    newName: '',
+    newPrice: '',
+    stars: RATING_STARS[editPost?.rating] ?? 0,
+    caption: editPost?.caption ?? '',
+    sideDishes: editPost?.sideDishes ?? [],
+  })
+  const { canteenId, foodId, newName, newPrice, stars, caption, sideDishes } = draft.fields
+  const { updateFields, restoredPhoto, savePhoto } = draft
   const [openFood, setOpenFood] = useState(0)
-  const [newName, setNewName] = useState('')
-  const [newPrice, setNewPrice] = useState('')
-  const [stars, setStars] = useState(RATING_STARS[editPost?.rating] ?? 0)
-  const [caption, setCaption] = useState(editPost?.caption ?? '')
-  const [sideDishes, setSideDishes] = useState(editPost?.sideDishes ?? [])
-  const pic = usePhotoPick()
-  const { photo, preview } = pic
+  const pic = usePhotoPick({ onSelectionChange: editPost ? undefined : savePhoto })
+  const { photo, preview, pick, restore } = pic
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-
-  // Signed out: send them to sign in instead of letting them fill in a form they can't submit.
-  const needsSignIn = supabase && !session
-  const wrongAuthor = editPost && session?.user.id !== editPost.userId
-  const { data: menu, error: menuError } = useQuery(COMPOSER_MENU_KEY, loadMenu, { enabled: !needsSignIn && !wrongAuthor })
-  useEffect(() => {
-    if (!needsSignIn) return
-    onClose()
-    navigate('/welcome')
-    toast(editPost ? 'Sign in with your @uom.lk email to edit your post' : 'Sign in with your @uom.lk email to post')
-  }, [needsSignIn, onClose, navigate, toast, editPost])
+  const sharedPhotoPicked = useRef(null)
+  const restoring = restoredPhoto === undefined
+  const waitingForAction = busy || pic.processing
+  const { data: menu, error: menuError } = useQuery(COMPOSER_MENU_KEY, loadMenu)
 
   useEffect(() => {
-    if (needsSignIn) return
-    if (wrongAuthor) { onClose(); return }
-    dlg.current?.showModal()
-  }, [needsSignIn, wrongAuthor, onClose])
+    if (restoredPhoto) restore(restoredPhoto)
+  }, [restoredPhoto, restore])
+
+  const pickFile = useCallback(file => {
+    if (!file) return
+    setErr('')
+    void pick(file)
+  }, [pick])
+
+  useEffect(() => {
+    if (restoring || waitingForAction || pic.editing || !request.sharedPhoto || sharedPhotoPicked.current === request.sharedPhoto) return
+    sharedPhotoPicked.current = request.sharedPhoto
+    pickFile(request.sharedPhoto)
+  }, [restoring, waitingForAction, pic.editing, request.sharedPhoto, pickFile])
+
+  useEffect(() => { if (!dlg.current.open) dlg.current.showModal() }, [])
 
   useEffect(() => {
     if (menuError) setErr("Couldn't load the menu. Check your connection.")
@@ -87,19 +121,21 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
 
   useEffect(() => { if (fid === NEW) nameInput.current?.focus({ preventScroll: false }) }, [fid])
 
-  if (needsSignIn || wrongAuthor) return null
-
   const pickPhoto = e => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (!f) return
-    setErr('')
-    pic.pick(f)
+    pickFile(f)
+  }
+
+  const discardDraft = () => {
+    if (!window.confirm('Discard this draft?')) return
+    draft.clearDraft()
+    dlg.current.close()
   }
 
   const submit = async e => {
     e.preventDefault()
-    if (busy || pic.editing || pic.processing) return
+    if (waitingForAction || pic.editing || restoring) return
     if (!photo && !editPost) return setErr('Add a photo of your plate.')
     if (!cid) return setErr('Choose the canteen.')
     if (!fid) return setErr('Choose what you ate, or add it.')
@@ -139,12 +175,13 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
         const { data, error } = await supabase.from('foods').insert({ canteen_id: cid, name: newName.trim(), price }).select('id').single()
         if (error) throw error
         foodRow = data.id
-        setFoodId(foodRow)
+        updateFields({ foodId: foodRow })
         onFoodAdded()
       }
       await createPlate(session.user.id, {
         canteenId: cid, foodId: foodRow, rating: starsToRating(stars), caption: caption.trim(), photo, sideDishes: savedSides,
       })
+      draft.clearDraft()
 
       const [x, y] = centreOf(submitBtn.current)
       confetti(x, y, 26)
@@ -167,11 +204,13 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   const displayedPhoto = preview || editPost?.photo
 
   return (
-    <dialog id="dlg" className="pd" ref={dlg} aria-labelledby="dlgT" onClose={onClose} onCancel={e=>{if(busy)e.preventDefault()}} onClick={e => !busy && e.target === dlg.current && dlg.current.close()}>
+    <dialog id="dlg" className="pd" ref={dlg} aria-labelledby="dlgT" onClose={onClose}
+      onCancel={e => { if (waitingForAction) e.preventDefault() }}
+      onClick={e => !waitingForAction && e.target === dlg.current && dlg.current.close()}>
       <form id="pf" noValidate onSubmit={submit}>
         <div className="dh">
           <h2 id="dlgT">{editPost ? 'Edit your post' : 'Post your plate'}</h2>
-          <button type="button" className="x" aria-label="Close" disabled={busy} onClick={() => dlg.current.close()}>
+          <button type="button" className="x" aria-label="Close" disabled={waitingForAction} onClick={() => dlg.current.close()}>
             <CloseIcon />
           </button>
         </div>
@@ -183,7 +222,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                 <label className={'pick pf-photo' + (displayedPhoto ? ' has' : '') + (pic.processing ? ' busy' : '')}>
                   {displayedPhoto ? <><img src={displayedPhoto} alt="Your plate" /><span className="chg">Change</span></>
                     : <><CameraIcon /><span>{pic.processing ? 'Adding…' : ANDROID_CAPTURE ? 'Choose photo' : 'Add photo'}</span></>}
-                  <input type="file" accept="image/*" onChange={pickPhoto} disabled={busy || pic.processing} aria-label="Photo of your plate" />
+                  <input type="file" accept="image/*" onChange={pickPhoto} disabled={waitingForAction || restoring} aria-label="Photo of your plate" />
                 </label>
                 {preview && <EditPhotoButton onClick={pic.openEditor} disabled={busy || pic.processing} />}
               </div>
@@ -195,7 +234,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                     placeholder={!menu ? (err ? 'Unavailable' : 'Loading…') : 'Where did you eat?'}
                     searchPlaceholder="Search canteens" emptyText="No canteen by that name"
                     options={(menu?.canteens ?? []).map(c => ({ value: c.id, label: c.name, sub: c.location, dot: c.colour }))}
-                    onChange={v => { setCanteenId(v); setFoodId(null); setErr(''); setOpenFood(n => n + 1) }}
+                    onChange={v => { updateFields({ canteenId: v, foodId: null }); setErr(''); setOpenFood(n => n + 1) }}
                   />
                 </div>
                 <div className="fl">
@@ -211,9 +250,9 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                     action={!editPost ? {
                       label: q => (q ? `+ Add “${q}”` : '+ Add a new food'),
                       sub: foods.length ? 'Not on the list? Add it to the menu' : 'No foods here yet. Add the first one',
-                      onPick: q => { setFoodId(NEW); if (q) setNewName(q); setErr('') },
+                      onPick: q => { updateFields({ foodId: NEW, newName: q || newName }); setErr('') },
                     } : undefined}
-                    onChange={v => { setFoodId(v); setErr('') }}
+                    onChange={v => { updateFields({ foodId: v }); setErr('') }}
                   />
                 </div>
               </div>
@@ -222,7 +261,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                   <CameraIcon size={18} />
                   Take photo
                   <input type="file" accept="image/*" capture="environment" onChange={pickPhoto}
-                    disabled={busy || pic.processing} aria-label="Take photo" />
+                    disabled={waitingForAction || restoring} aria-label="Take photo" />
                 </label>
               )}
             </div>
@@ -234,27 +273,29 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
 
           {fid === NEW && !pic.editing && (
             <div className="newf pf-new">
-              <label className="fl"><span>New food name</span><input ref={nameInput} maxLength={40} placeholder="Cheese kottu" value={newName} onChange={e => { setNewName(e.target.value); setErr('') }} /></label>
-              <label className="fl pf-price"><span>Price (Rs)</span><input type="number" min="1" max="5000" inputMode="numeric" placeholder="450" value={newPrice} onChange={e => { setNewPrice(e.target.value); setErr('') }} /></label>
+              <label className="fl"><span>New food name</span><input ref={nameInput} maxLength={40} placeholder="Cheese kottu" value={newName} onChange={e => { updateFields({ newName: e.target.value }); setErr('') }} /></label>
+              <label className="fl pf-price"><span>Price (Rs)</span><input type="number" min="1" max="5000" inputMode="numeric" placeholder="450" value={newPrice} onChange={e => { updateFields({ newPrice: e.target.value }); setErr('') }} /></label>
             </div>
           )}
 
           {fid && !pic.editing && <SideDishes dishes={sideDishes} disabled={busy}
-            onChange={dishes => { setSideDishes(dishes); setErr('') }} />}
+            onChange={dishes => { updateFields({ sideDishes: dishes }); setErr('') }} />}
 
-          <StarRating value={stars} onChange={n => { setStars(n); setErr('') }} disabled={busy} />
+          <StarRating value={stars} onChange={n => { updateFields({ stars: n }); setErr('') }} disabled={busy} />
 
           <label className="fl pf-say">
             <span>Say something <em>{caption.length}/160</em></span>
-            <textarea maxLength={160} rows={2} placeholder="Spicy? Cold? Worth the queue?" value={caption} disabled={busy} onChange={e => setCaption(e.target.value)} />
+            <textarea maxLength={160} rows={2} placeholder="Spicy? Cold? Worth the queue?" value={caption} disabled={busy} onChange={e => updateFields({ caption: e.target.value })} />
           </label>
         </div>
 
         <div className="pf-foot">
           {(err || pic.error) && <p className="err" role="alert">{err || pic.error}</p>}
-          <button className="btn wide" type="submit" ref={submitBtn} disabled={busy || !menu || pic.editing || pic.processing}>
+          {draft.warning && <p className="pf-draft-warning" role="status">{draft.warning}</p>}
+          <button className="btn wide" type="submit" ref={submitBtn} disabled={waitingForAction || restoring || !menu || pic.editing}>
             {editPost ? (busy ? 'Saving…' : 'Save changes') : (busy ? 'Posting…' : 'Post to feed')}
           </button>
+          {draft.hasDraft && <button className="mini pf-discard" type="button" disabled={waitingForAction} onClick={discardDraft}>Discard draft</button>}
         </div>
       </form>
     </dialog>
