@@ -72,7 +72,7 @@ Enable the Maps JavaScript API with billing in Google Cloud. Set `VITE_GOOGLE_MA
 - Approved content moderators use their regular sign-in to remove posts, post photos, comments, profile photos, and canteen content from the pages where it appears. Deleting a menu item also removes its posts and ratings. Deleting a canteen removes its menu, posts, photos, votes, pins and status reports.
 - The admin console is protected by server-side RPC checks against `public.admin_users`. It manages canteens, foods, content moderation, profile display fields, likes, votes, gallery photos and closure reports. It deliberately does not provision login accounts or assign administrator roles from the browser.
 - Administrators can see the university email and ban or unban an account from its public profile or from **Admin console → Accounts**. Bans revoke existing sessions and hide the account and its content from non-admins. Unbanning restores visibility and requires a fresh login. Administrator accounts are protected.
-- Published photos use the Supabase `photo` Edge Function. It checks current visibility on every request and can revalidate unchanged photos without resending their bytes. The legacy Vercel `/api/photo` route redirects to the function.
+- Published photos use the Supabase `photo` Edge Function. It checks current visibility on every request and can revalidate unchanged photos without resending their bytes. The Cloudflare Worker redirects existing `/api/photo` links to the function.
 
 ### Deployment order
 
@@ -86,15 +86,15 @@ Enable the Maps JavaScript API with billing in Google Cloud. Set `VITE_GOOGLE_MA
    insert into public.content_moderators(user_id) values ('<verified-auth-user-uuid>')
    on conflict do nothing;
    ```
-3. Configure SPA fallback to `index.html` so direct /posts/:id, /u/:id and /canteens/:id links work.
+3. Verify the Cloudflare Worker serves `index.html` for direct links to `/posts/:id`, `/u/:id`, and `/canteens/:id`.
 4. Run `npm ci && npm test && npm run build` from app. For browser smoke tests, install Playwright locally (see tests README).
 5. Confirm storage deletion in a disposable test project and review cascade behavior before allowing production admin deletions.
 
 Database and Storage are separate systems. Deletion removes the row first, then attempts photo removal; a failed storage cleanup is reported rather than falsely claiming deletion of the file.
 
-### Production hotfix: Vercel direct links and phased migrations
+### Phased database migrations
 
-Vercel SPA rewrites are provided in `app/vercel.json` (recommended Vercel Root Directory: `app`) and repository-root `vercel.json` for root-based builds. A new deployment is required for these to take effect. The signed-in feed now retries its original posts query if only the optional `post_views` relationship/table is missing, preserving device-local seen history. This is not a replacement for applying the social and admin migrations. Apply only the pending new migrations, in order, on the existing project after backing up; do not reset or seed the live database.
+The signed-in feed falls back to device-local seen history while the optional `post_views` table or relationship is unavailable. Back up the existing project and apply the pending social and admin migrations in filename order. Do not reset or seed the live database.
 
 Deploy the photo function from `app` before deploying the frontend. Browsers call it without a Supabase session, and the function checks `can_serve_photo` before serving any bytes or returning 304.
 
@@ -104,7 +104,7 @@ supabase functions deploy photo --no-verify-jwt --use-api
 
 ### Deploy to Cloudflare Workers
 
-The `moraplates` Worker serves the Vite build from `dist` and runs Helena and legacy photo redirects under `/api`. Published photos continue to load from the Supabase photo function.
+The `moraplates` Worker serves the Vite build from `dist`, handles direct app links, and runs Helena and photo redirects under `/api`. Published photos load from the Supabase photo function. The `notification-push` Edge Function uses `https://moraplates.live` as its default VAPID contact. Set `MORAPLATES_VAPID_SUBJECT` in Supabase to override it.
 
 Run from `app` with the public Vite settings in `.env.local` or the build environment.
 

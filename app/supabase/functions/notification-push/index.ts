@@ -4,7 +4,7 @@ import { buildPushPayload, deliveryOutcome, isPushEndpoint, verifyDispatch } fro
 const dispatchKey = Deno.env.get('MORAPLATES_PUSH_DISPATCH_SECRET')
 const publicKey = Deno.env.get('MORAPLATES_VAPID_PUBLIC_KEY')
 const privateKey = Deno.env.get('MORAPLATES_VAPID_PRIVATE_KEY')
-const subject = Deno.env.get('MORAPLATES_VAPID_SUBJECT') || 'https://moraplates.vercel.app'
+const subject = Deno.env.get('MORAPLATES_VAPID_SUBJECT') || 'https://moraplates.live'
 const projectUrl = Deno.env.get('SUPABASE_URL')
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const encoder = new TextEncoder()
