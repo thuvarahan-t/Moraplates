@@ -11,7 +11,6 @@ import Avatar from './Avatar'
 import VerifiedBadge from './VerifiedBadge'
 import { supabase } from '../lib/supabase'
 import { useAuth, useModeration } from '../lib/auth'
-import { playLikeSound, tapHaptic } from '../lib/feedback'
 import { useFx } from '../lib/fx'
 import { useFollowAction, usePost } from '../lib/post'
 import { needsSquarePostFrame } from '../lib/postMedia'
@@ -129,8 +128,6 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
     if (!alreadyLiked) {
       if (!onLike?.(post.id, doubleTap ? true : undefined)) return
       setPops(n => n + 1)
-      tapHaptic()
-      playLikeSound()
     }
     if (!reportTitle) setReaction(++nextReaction.current)
   }

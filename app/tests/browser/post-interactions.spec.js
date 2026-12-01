@@ -37,9 +37,28 @@ test('double-tapping a post replays the plate animation and likes it once', asyn
   await expect.poll(() => page.evaluate(() => window.likeSounds)).toBe(1)
   await unlike.tap()
   await expect(likes).toHaveText(String(original))
+  expect(await page.evaluate(() => [window.taps, window.likeSounds])).toEqual([[12], 1])
   await like.tap()
   await expect(likes).toHaveText(String(original + 1))
   await expect.poll(() => page.evaluate(() => window.plateReactions)).toBe(3)
+  await expect.poll(() => page.evaluate(() => [window.taps, window.likeSounds])).toEqual([[12, 12], 2])
+})
+
+test('reduced motion keeps a like quiet without disabling the action', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    window.feedbackCalls = 0
+    Object.defineProperty(navigator, 'vibrate', { value: () => window.feedbackCalls++ })
+    const createOscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () {
+      window.feedbackCalls++
+      return createOscillator.call(this)
+    }
+  })
+  await page.goto('/posts/1')
+  await page.getByRole('button', { name: 'Like plate', exact: true }).tap()
+  await expect(page.getByRole('button', { name: 'Unlike plate', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.feedbackCalls)).toBe(0)
 })
 
 test('the post editor preserves tall photos and offers each requested crop', async ({ page }) => {

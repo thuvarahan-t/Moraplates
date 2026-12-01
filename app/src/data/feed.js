@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
+import { prepareActionFeedback } from '../lib/feedback'
 import { fetchPosts, setLike, markPostSeen } from './queries'
 import { POST_READS } from './readKeys'
 import { queryKey } from './queryCache'
@@ -34,16 +35,20 @@ export function useLikeToggle(postsRef, setPosts) {
     if (liked === p.liked) return false
     if (supabase && !userId) { toast('Sign in with your @uom.lk email to like plates'); return false }
 
+    const confirmFeedback = liked ? prepareActionFeedback('like') : undefined
     const apply = l => setPosts(ps => ps?.map(x => (x.id === id ? { ...x, liked: l, likes: Math.max(0, x.likes + (x.liked === l ? 0 : l ? 1 : -1)) } : x)) ?? ps)
     apply(liked)
     if (supabase) {
-      const write = setLike(id, userId, liked).then(() => cache.evict(...POST_READS)).catch(err => {
+      const write = setLike(id, userId, liked).then(() => {
+        cache.evict(...POST_READS)
+        confirmFeedback?.()
+      }).catch(err => {
         console.error(err)
         apply(!liked)
         toast("Couldn't save your like. Try again.")
       }).finally(() => pendingLikes.delete(id))
       pendingLikes.set(id, write)
-    }
+    } else confirmFeedback?.()
     return liked
   }, [cache, pendingLikes, postsRef, setPosts, userId, toast])
 }

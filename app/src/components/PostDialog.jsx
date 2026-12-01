@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { tapHaptic } from '../lib/feedback'
+import { prepareActionFeedback, tapHaptic } from '../lib/feedback'
 import { centreOf, useFx } from '../lib/fx'
 import { createPlate, updateOwnPost } from '../data/queries'
 import { COMPOSER_MENU_KEY } from '../data/readKeys'
@@ -151,6 +151,7 @@ function PostComposer({ request, onClose, onPosted, onFoodAdded, owner, session 
       return setErr('Enter each side dish once.')
     }
 
+    const confirmFeedback = editPost ? undefined : prepareActionFeedback('post')
     setBusy(true)
     setErr('')
     try {
@@ -185,7 +186,7 @@ function PostComposer({ request, onClose, onPosted, onFoodAdded, owner, session 
 
       const [x, y] = centreOf(submitBtn.current)
       confetti(x, y, 26)
-      tapHaptic(18)
+      confirmFeedback?.()
       onPosted()
       onClose()
       navigate('/')

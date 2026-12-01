@@ -12,7 +12,18 @@ test.afterAll(async () => { await server?.close() })
 
 test('one main dish can be posted with optional sides, then edited without changing the dish', async ({ page }) => {
   let plate = null
+  let rejectPost = true
   await useTestSession(page, student.id)
+  await page.addInitScript(() => {
+    window.postVibrations = []
+    window.postSounds = 0
+    Object.defineProperty(navigator, 'vibrate', { value: duration => window.postVibrations.push(duration) })
+    const createOscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createOscillator = function () {
+      window.postSounds++
+      return createOscillator.call(this)
+    }
+  })
   await page.route(`${supabaseUrl}/**`, async route => {
     const request = route.request()
     const { pathname } = new URL(request.url())
@@ -33,6 +44,10 @@ test('one main dish can be posted with optional sides, then edited without chang
         return route.fulfill({ json: [food] })
       case '/rest/v1/posts':
         if (request.method() === 'GET') return route.fulfill({ json: plate ? [plate] : [] })
+        if (rejectPost) {
+          rejectPost = false
+          return route.fulfill({ status: 400, json: { code: '23514', message: 'Try posting again.' } })
+        }
         plate = { ...request.postDataJSON(), id: postId, user_id: student.id, author: student, food,
           created_at: new Date().toISOString(), likes: [], comments: [] }
         return route.fulfill({ status: 201 })
@@ -71,7 +86,11 @@ test('one main dish can be posted with optional sides, then edited without chang
   await expect(dialog.getByAltText('Your plate')).toBeVisible()
   await dialog.locator('label.st').nth(3).click()
   await dialog.getByRole('button', { name: 'Post to feed' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Try posting again.')
+  expect(await page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[], 0])
+  await dialog.getByRole('button', { name: 'Post to feed' }).click()
   await expect(page.getByText('With Egg, Dhal', { exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[18], 1])
   expect(plate.food_id).toBe(food.id)
   expect(plate.side_dishes).toEqual(['Egg', 'Dhal'])
 
