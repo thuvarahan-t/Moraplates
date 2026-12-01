@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CircleCheck, RefreshCw } from 'lucide-react'
 import Dropdown from './Dropdown'
+import FeedPullRefresh from './FeedPullRefresh'
 import People from './People'
 import PostCard from './PostCard'
 import Loader from './Loader'
@@ -26,7 +27,7 @@ function usePostOrder(posts, freshCount, scope, sort) {
   return ids.map(id => byId.get(id))
 }
 
-export default function FeedSection({ canteens }) {
+export default function FeedSection({ canteens, homeRegion }) {
   const { openPost } = usePost()
   const [filter, setFilter] = useState('all')
   const [sort, setSort] = useState('new')
@@ -35,7 +36,7 @@ export default function FeedSection({ canteens }) {
   const feedEnd = useRef(null)
   const byId = Object.fromEntries(canteens.map(c => [c.id, c]))
   const canteenId = byId[filter]?.id
-  const { posts, scope, loading, toggleLike, error, more, loadingMore, pageError, caughtUp, freshCount, awaitingHistory, loadMore, markSeen, refresh } = useFeed(canteenId)
+  const { posts, scope, loading, refreshing, toggleLike, error, more, loadingMore, pageError, caughtUp, freshCount, awaitingHistory, loadMore, markSeen, refresh } = useFeed(canteenId)
   const ordered = usePostOrder(posts, freshCount, scope, sort)
   const fresh = ordered.slice(0, freshCount)
   const past = ordered.slice(freshCount)
@@ -53,7 +54,8 @@ export default function FeedSection({ canteens }) {
 
   return (
     <div id="feed">
-      <div className="feed-heading"><h2>Fresh plates</h2><button type="button" className="mini" onClick={refresh} disabled={loading}><RefreshCw size={16}/> Refresh</button></div>
+      <FeedPullRefresh region={homeRegion} loading={loading || refreshing} refresh={refresh} />
+      <div className="feed-heading"><h2>Fresh plates</h2><button type="button" className="mini" onClick={refresh} disabled={loading || refreshing}><RefreshCw size={16}/> Refresh</button></div>
       <div className="feed-filters">
         <span className="sr" id={filterLabelId}>Canteen</span>
         <Dropdown labelId={filterLabelId} value={canteenId ?? 'all'} onChange={setFilter}
@@ -63,7 +65,7 @@ export default function FeedSection({ canteens }) {
       </div>
       <div className="mobile-people"><People compact /></div>
       {loading && <Loader label="Loading plates" />}
-      {error && <div className="card empty"><h3>Couldn't load plates</h3><button className="btn sm" onClick={refresh}>Retry</button></div>}
+      {error && <div className="card empty"><h3>{posts.length ? "Couldn't refresh plates" : "Couldn't load plates"}</h3><button className="btn sm" onClick={refresh}>Retry</button></div>}
       <div className="posts">
         {fresh.map((p, i) => <PostCard key={p.id} post={p} canteen={byId[p.canteenId]} index={i} showFollow onLike={toggleLike} onSeen={markSeen} />)}
         {caughtUp && posts.length > 0 && (

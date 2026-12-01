@@ -105,11 +105,14 @@ export function useFeed(canteenId) {
   const { session, ready } = useAuth()
   const { cache, feedVersion, refreshFeed } = usePost()
   const userId = session?.user?.id
+  const view = useMemo(() => ({ cache, canteenId, userId, ready }), [cache, canteenId, userId, ready])
   const start = useMemo(() => {
+    const { cache, canteenId, userId, ready } = view
     const seen = readSeen(userId)
-    return { seen, page: ready ? readCachedFeed(cache, canteenId, seen) : null }
-  }, [cache, canteenId, userId, ready, feedVersion])
+    return { view, seen, page: ready ? readCachedFeed(cache, canteenId, seen) : null }
+  }, [view, feedVersion])
   const [displayScope, setDisplayScope] = useState(start)
+  const [settledScope, setSettledScope] = useState(null)
   const [posts, setPosts] = useState(start.page?.posts ?? null)
   const [error, setError] = useState(null)
   const [page, setPage] = useState(start.page)
@@ -117,19 +120,29 @@ export function useFeed(canteenId) {
   const [pageError, setPageError] = useState(false)
   const [seenCount, setSeenCount] = useState(0)
   const active = useRef(null)
+  const currentStart = useRef(start)
   const current = useRef(posts)
-  const visiblePosts = displayScope === start ? posts : start.page?.posts ?? null
+  const inScope = displayScope === start
+  const useDisplayed = inScope || (ready && displayScope.view === view && !start.page)
+  const visiblePosts = useDisplayed ? posts : start.page?.posts ?? null
+  const visiblePage = useDisplayed ? page : start.page
+  const settled = !!start.page || settledScope === start
+  const canPage = inScope && settled && !error
+  currentStart.current = start
   current.current = visiblePosts
   useEffect(() => {
     if (!ready) return
+    const keepRows = current.current !== null && !start.page
     const run = { scope: start, seen: new Set(start.seen), requestedPage: null }
     active.current = run
-    const isCurrent = () => active.current === run
+    const isCurrent = () => active.current === run && currentStart.current === start
     const options = { seen: run.seen, isCurrent }
-    setDisplayScope(start)
-    setPosts(start.page?.posts ?? null)
+    if (!keepRows) {
+      setDisplayScope(start)
+      setPosts(start.page?.posts ?? null)
+      setPage(start.page)
+    }
     setError(null)
-    setPage(start.page)
     setLoadingMore(false)
     setPageError(false)
     setSeenCount(0)
@@ -140,13 +153,16 @@ export function useFeed(canteenId) {
         if (!isCurrent()) return
         if (!first.posts.length) first = await fetchFeedPage(cache, userId, canteenId, { ...options, past: true })
         if (!isCurrent()) return
+        setDisplayScope(start)
         setPosts(first.posts)
         setPage({ cursor: first.cursor, past: first.past })
       } catch (e) {
         if (!isCurrent()) return
         console.error('Feed query failed', e.code, e.message)
         setError(e)
-        setPosts([])
+        if (!keepRows) setPosts([])
+      } finally {
+        if (isCurrent()) setSettledScope(start)
       }
     }
     if (!start.page) load()
@@ -155,30 +171,30 @@ export function useFeed(canteenId) {
 
   const markSeen = useCallback(id => {
     const run = active.current
-    if (run?.scope !== start || run.seen.has(String(id))) return
+    if (!canPage || run?.scope !== start || run.seen.has(String(id))) return
     run.seen.add(String(id))
     setSeenCount(count => count + 1)
     rememberSeen(userId, id)
     if (supabase && userId) markPostSeen(id).catch(e => console.warn('Seen history sync failed', e.message))
-  }, [start, userId])
+  }, [canPage, start, userId])
 
   const fetchNext = useCallback((run, after, displayed) => fetchFollowingPage(cache, userId, canteenId, after, {
-    isCurrent: () => active.current === run,
+    isCurrent: () => active.current === run && currentStart.current === run.scope,
     seen: run.seen,
     displayed,
   }), [cache, userId, canteenId])
 
   useEffect(() => {
     const run = active.current
-    if (run?.scope !== start || displayScope !== start || !hasNextPage(page) || pageError || run.requestedPage === page) return
+    if (!canPage || run?.scope !== start || !hasNextPage(page) || pageError || run.requestedPage === page) return
     // Warm the same cache the near-bottom loader uses, without changing the visible list.
     fetchNext(run, page, new Set(current.current.map(p => p.id))).catch(() => {})
-  }, [displayScope, start, page, pageError, fetchNext])
+  }, [canPage, start, page, pageError, fetchNext])
 
   const loadMore = useCallback(async () => {
     const run = active.current
-    if (run?.scope !== start || displayScope !== start || !hasNextPage(page) || run.requestedPage === page) return
-    const isCurrent = () => active.current === run
+    if (!canPage || run?.scope !== start || !hasNextPage(page) || run.requestedPage === page) return
+    const isCurrent = () => active.current === run && currentStart.current === start
     const displayed = new Set(current.current.map(p => p.id))
     run.requestedPage = page
     setLoadingMore(true)
@@ -197,20 +213,23 @@ export function useFeed(canteenId) {
     } finally {
       if (isCurrent()) setLoadingMore(false)
     }
-  }, [displayScope, page, start, fetchNext])
+  }, [canPage, page, start, fetchNext])
 
   useEffect(() => {
     if (page && !page.past && !page.cursor && !pageError && seenCount === posts?.length) loadMore()
   }, [page, pageError, seenCount, posts?.length, loadMore])
 
   const toggleLike = useLikeToggle(current, setPosts)
-  const inScope = displayScope === start
-  const visiblePage = inScope ? page : start.page
+  const refresh = useCallback(() => {
+    active.current = null
+    refreshFeed()
+  }, [refreshFeed])
   return {
-    posts: visiblePosts ?? [], scope: start, loading: visiblePosts === null, error: inScope ? error : null,
-    more: hasNextPage(visiblePage), loadingMore: inScope && loadingMore, pageError: inScope && pageError,
+    posts: visiblePosts ?? [], scope: useDisplayed ? displayScope : start, loading: visiblePosts === null,
+    refreshing: ready && visiblePosts !== null && !settled, error: settledScope === start ? error : null,
+    more: canPage && hasNextPage(visiblePage), loadingMore: canPage && loadingMore, pageError: canPage && pageError,
     caughtUp: !!visiblePage?.past, freshCount: visiblePage?.past ? visiblePage.freshCount ?? 0 : visiblePosts?.length ?? 0,
     awaitingHistory: !!visiblePage && !visiblePage.past && !visiblePage.cursor, loadMore, markSeen, toggleLike,
-    refresh: refreshFeed,
+    refresh,
   }
 }
