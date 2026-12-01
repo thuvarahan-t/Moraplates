@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { askConfirm } from './ConfirmDialog'
 import { adminSetAccountBan } from '../data/admin'
 import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
@@ -18,7 +19,7 @@ export function useAccountBan(onChanged) {
     const description = banned
       ? `Ban ${label}? This ends their signed-in access and hides their profile and content until an administrator unbans the account.`
       : `Unban ${label}? They can sign in and use the app again.`
-    if (!window.confirm(description)) return
+    if (!(await askConfirm(description))) return
 
     setChanging(true)
     try {

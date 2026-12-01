@@ -3,7 +3,7 @@ import { canteenStatusLabel, isReportedClosed, lastReportLabel } from '../lib/fo
 
 export default function CanteenClosure({ canteen, now, busy, onAction, onClearReports }) {
   const closed = isReportedClosed(canteen, now)
-  const lastReport = lastReportLabel(canteen)
+  const lastReport = lastReportLabel(canteen, now)
   const heading = closed || canteen.openUntil || lastReport ? canteenStatusLabel(canteen, now) : 'Is the canteen closed now?'
 
   return (

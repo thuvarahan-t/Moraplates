@@ -77,15 +77,15 @@ test('administrator can find, ban and unban a student account', async ({ page })
   const account = page.getByRole('article').filter({ hasText: email })
   const ban = account.getByRole('button', { name: `Ban ${email}` })
   await expect(account.getByText('Active', { exact: true })).toBeVisible()
-  page.once('dialog', dialog => dialog.dismiss())
   await ban.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
   expect(actions).toEqual([])
 
-  page.once('dialog', dialog => dialog.accept())
   await ban.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(account.getByText('Banned', { exact: true })).toBeVisible()
-  page.once('dialog', dialog => dialog.accept())
   await account.getByRole('button', { name: `Unban ${email}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(account.getByText('Active', { exact: true })).toBeVisible()
   expect(actions).toEqual([
     { target_user_id: accountId, banned: true },
@@ -109,11 +109,11 @@ test('administrator can see the university email and ban from a student’s prof
   await expect(panel.getByText(email, { exact: false })).toBeVisible()
   expect(lookups).toContainEqual({ target_user_id: accountId })
 
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: `Ban ${email}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(panel.getByText('Banned', { exact: true })).toBeVisible()
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: `Unban ${email}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(panel.getByText('Active', { exact: true })).toBeVisible()
   expect(actions).toEqual([
     { target_user_id: accountId, banned: true },

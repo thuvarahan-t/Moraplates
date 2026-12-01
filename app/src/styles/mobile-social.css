@@ -180,14 +180,14 @@ input,textarea,select{font-size:16px!important}
 .admin-actions{display:flex;flex:none}
 .danger{color:#a33220}
 @media(max-width:760px){
-  html:has(.feed-filters .dd.open){scroll-padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  html:has(.feed-filters .dd.open){scroll-padding-bottom:var(--app-bottom-chrome)}
   .cbanner-photo{grid-row:1}
   .cbanner .ctx{padding-bottom:var(--banner-padding)}
   .cbanner-report{justify-self:stretch;padding:0}
   .cbanner-report .closure-box{background:var(--card);border:1px solid var(--line)}
   .band{--band-gutter:12px;padding:16px var(--band-gutter) 24px}
   .band .chips.scroll{margin-inline:calc(-1 * var(--band-gutter));padding-inline:var(--band-gutter)}
-  main{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  main{padding-bottom:var(--app-bottom-chrome)}
   .hw{padding:8px 14px}
   .social-layout{display:block}
   .social-aside{display:none}

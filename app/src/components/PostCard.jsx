@@ -5,6 +5,7 @@ import Dish from './Dish'
 import Comments from './Comments'
 import ContentPhoto from './ContentPhoto'
 import PeopleListDialog from './PeopleListDialog'
+import { askConfirm } from './ConfirmDialog'
 import { CommentIcon, ForkKnifeIcon, HeartIcon, PencilIcon, SparkIcon } from './icons'
 import { plural, RATING, timeAgo } from '../lib/format'
 import Avatar from './Avatar'
@@ -141,7 +142,7 @@ export default function PostCard({ post, canteen, index = 0, showFollow = false,
   const remove = async (photoOnly = false) => {
     if (busy || (photoOnly ? !canDeletePhoto : !canDeletePost)) return
     const target = photoOnly ? 'this photo' : photo ? 'this post and its photo' : 'this post'
-    if (!window.confirm(`Delete ${target}? This cannot be undone.`)) return
+    if (!(await askConfirm(`Delete ${target}? This cannot be undone.`))) return
     setBusy(true)
     try {
       const { storageRemoved } = photoOnly

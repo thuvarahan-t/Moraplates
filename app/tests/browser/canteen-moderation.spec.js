@@ -84,8 +84,10 @@ async function mockCanteen(page, userId) {
 }
 
 async function confirmClick(page, button) {
-  page.once('dialog', dialog => dialog.accept())
   await button.click()
+  const confirm = page.getByRole('alertdialog')
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Confirm' }).click()
 }
 
 test('students can only remove their own canteen slideshow photo', async ({ page, context }) => {
@@ -107,8 +109,8 @@ test('a moderator can remove canteen content from the regular pages', async ({ p
   const slideshow = page.getByRole('region', { name: 'Canteen slideshow' })
   const homeRemove = slideshow.getByRole('button', { name: 'Delete slideshow photo for IT canteen' })
   await expect(homeRemove).toBeVisible()
-  page.once('dialog', dialog => dialog.dismiss())
   await homeRemove.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
   expect(actions).toEqual([])
   await confirmClick(page, homeRemove)
   await expect(slideshow.getByText('📷 Uploader 1', { exact: true })).toHaveCount(0)

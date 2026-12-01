@@ -53,7 +53,7 @@ export function useQuery(key, load, {
         schedule(data, deadline === undefined ? undefined : Math.max(deadline, Date.now() + 500))
       }).catch(error => {
         if (request !== current || !currentScope()) return
-        console.error(error)
+        if (import.meta.env.DEV) console.error(error)
         setState(previous => ({ ...previous, error }))
       })
     }

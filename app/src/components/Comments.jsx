@@ -9,6 +9,7 @@ import { moderateContent } from '../data/admin'
 import { timeAgo } from '../lib/format'
 import { Link } from './NavLinks'
 import Avatar from './Avatar'
+import { askConfirm } from './ConfirmDialog'
 import { CloseIcon } from './icons'
 import '../styles/comments.css'
 
@@ -130,7 +131,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
       if (current) setThread(result)
     }).catch(error => {
       if (!current) return
-      console.error(error)
+      if (import.meta.env.DEV) console.error(error)
       setLoadError(true)
     })
     return () => { current = false }
@@ -176,7 +177,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
   const remove = async ({ id, userId }) => {
     const own = userId === session?.user?.id
     if (busy || (!own && !allowed)) return
-    if (!own && !window.confirm('Delete this comment? This cannot be undone.')) return
+    if (!own && !(await askConfirm('Delete this comment? This cannot be undone.'))) return
     setBusy(true)
     setWriteError('')
     try {
@@ -263,8 +264,10 @@ function CommentThread({ postId, commentId, onCount, close }) {
               readOnly={busy} onChange={event => setText(event.target.value)} aria-label={replyTo ? 'Add a reply' : 'Add a comment'} />
             <button className="cm-send" type="submit" disabled={busy || !thread || !text.trim()}>{busy ? 'Saving…' : 'Post'}</button>
           </form>
+        ) : !ready ? (
+          <p className="cm-status" role="status">Checking sign-in…</p>
         ) : (
-          <button className="cm-send cm-sign-in" type="button" disabled={!ready} onClick={() => canWrite('to comment')}>Sign in to comment</button>
+          <button className="cm-send cm-sign-in" type="button" onClick={() => canWrite('to comment')}>Sign in to comment</button>
         )}
       </footer>
     </>

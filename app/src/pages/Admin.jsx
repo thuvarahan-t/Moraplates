@@ -11,6 +11,7 @@ import {fetchCanteenPhotos} from '../data/queries'
 import {queryKey} from '../data/queryCache'
 import { CANTEEN_READS, CANTEEN_REMOVAL_READS, FOOD_READS, GALLERY_READS, PLATE_READS, POST_READS, PROFILE_READS, VOTE_READS } from '../data/readKeys'
 import {useQuery} from '../data/useQuery'
+import {askConfirm} from '../components/ConfirmDialog'
 import Loader from '../components/Loader'
 import {photoUrl} from '../lib/photos'
 import {DEFAULT_CANTEEN_HOURS} from '../lib/food'
@@ -131,7 +132,7 @@ export default function Admin(){
     catch(e){toast(e.message)}finally{setBusy(false)}
   }
   const remove=async row=>{
-    if(busy||!window.confirm('Delete this record? Deleting a canteen or food also deletes dependent posts, ratings and votes. This cannot be undone.'))return
+    if(busy||!(await askConfirm('Delete this record? Deleting a canteen or food also deletes dependent posts, ratings and votes. This cannot be undone.')))return
     setBusy(true)
     try{const ok=await adminDelete(kind,row);setDraft(null);change();toast(ok?'Record deleted':'Record deleted; photo cleanup needs attention')}
     catch(e){toast(e.message)}finally{setBusy(false)}

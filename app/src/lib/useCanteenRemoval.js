@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { askConfirm } from '../components/ConfirmDialog'
 import { moderateContent } from '../data/admin'
 import { deleteCanteenPhoto, friendly } from '../data/queries'
 import { CANTEEN_READS, CANTEEN_REMOVAL_READS, FOOD_READS, GALLERY_READS, PLATE_READS } from '../data/readKeys'
@@ -14,7 +15,7 @@ export function useCanteenRemoval() {
   const [busy, setBusy] = useState(false)
 
   async function perform(action, resources, confirmation, success, notify = toast) {
-    if (busy || !window.confirm(confirmation)) return false
+    if (busy || !(await askConfirm(confirmation))) return false
     setBusy(true)
     try {
       const { storageRemoved } = await action()

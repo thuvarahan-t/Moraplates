@@ -65,16 +65,19 @@ export function AuthProvider({ children }) {
 
   const storedUserId = storedSession?.user?.id
   const accessToken = storedSession?.access_token
+  const pendingUserId = storedUserId ?? null
   const ready = sessionReady && (!storedUserId || checkedUserId === storedUserId)
+  // Write-gated: null until access check finishes. UI uses `checking` / `pendingUserId` to avoid a guest flash.
   const session = ready ? storedSession : null
+  const checking = sessionReady && !!storedUserId && !ready
   useEffect(() => {
     if (!storedUserId || !accessToken) return
     let live = true
-    let checking = false
+    let inFlight = false
 
     async function checkAccess() {
-      if (checking || document.visibilityState === 'hidden') return
-      checking = true
+      if (inFlight || document.visibilityState === 'hidden') return
+      inFlight = true
       try {
         const { data, error } = await supabase.rpc('account_access_status')
         if (!live || currentAccessToken.current !== accessToken) return
@@ -88,7 +91,7 @@ export function AuthProvider({ children }) {
         // Keep the next foreground check available during temporary network errors.
       } finally {
         if (live && currentAccessToken.current === accessToken) setCheckedUserId(storedUserId)
-        checking = false
+        inFlight = false
       }
     }
 
@@ -107,7 +110,10 @@ export function AuthProvider({ children }) {
   }, [storedUserId, accessToken, storeSession, toast])
 
   const userId = session?.user?.id
-  const profile = supabase && loadedProfile?.id !== userId ? null : loadedProfile
+  // Demo mode keeps SAMPLE_ME. With Supabase, expose the profile for the pending/checked user only.
+  const profile = supabase
+    ? (pendingUserId && loadedProfile?.id === pendingUserId ? loadedProfile : null)
+    : loadedProfile
   const currentModeration = moderation && moderation.userId === userId ? moderation : noModeration
   useEffect(() => {
     setModeration(null)
@@ -121,21 +127,23 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!supabase) return
-    if (!userId) { setProfile(null); return }
+    if (!pendingUserId) { setProfile(null); return }
     let live = true
-    supabase.from('profiles').select('*').eq('id', userId).single()
+    supabase.from('profiles').select('*').eq('id', pendingUserId).single()
       .then(({ data, error }) => {
-        if (error) console.error(error)
+        if (error && import.meta.env.DEV) console.error(error)
         if (live) setProfile(toProfile(data))
       })
     return () => { live = false }
-  }, [userId, tick])
+  }, [pendingUserId, tick])
 
   const refreshProfile = useCallback(() => setTick(t => t + 1), [])
   const endRecovery = useCallback(() => { recovery.current = null }, [])
 
   const value = useMemo(() => ({
     ready,
+    checking,
+    pendingUserId,
     session,
     profile,
     moderation: currentModeration,
@@ -219,7 +227,7 @@ export function AuthProvider({ children }) {
     async signOut() {
       if (supabase) await supabase.auth.signOut()
     },
-  }), [ready, session, profile, currentModeration, refreshProfile, endRecovery])
+  }), [ready, checking, pendingUserId, session, profile, currentModeration, refreshProfile, endRecovery])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

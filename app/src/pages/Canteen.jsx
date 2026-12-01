@@ -16,7 +16,7 @@ import Dish from '../components/Dish'
 import EditFoodButton from '../components/EditFoodButton'
 import MapView, { locate } from '../components/MapView'
 import PostCard from '../components/PostCard'
-import { BackIcon, CameraIcon, CheckIcon, HeartIcon, MapIcon, PinIcon, TrashIcon } from '../components/icons'
+import { BackIcon, CameraIcon, CheckIcon, MapIcon, PinIcon, TrashIcon, TrophyIcon } from '../components/icons'
 import Slideshow, { Credit, Dots } from '../components/Slideshow'
 import { useQuery } from '../data/useQuery'
 import { queryKey } from '../data/queryCache'
@@ -31,7 +31,7 @@ import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
 import { REDUCED_MOTION } from '../lib/motion'
 import { plural } from '../lib/format'
-import { canteenStatusLabel, canteenSuper, hourLabel, isOpen, percent, ratingChip, superPercent, totalRatings, withPrimaryPhoto } from '../lib/food'
+import { canteenIsOpenAppearance, canteenStatusLabel, canteenSuper, hourLabel, percent, ratingChip, superPercent, totalRatings, withPrimaryPhoto } from '../lib/food'
 
 /** One canteen: vote, menu, add food, latest plates (renderCanteen() in index.html). */
 export default function Canteen() {
@@ -97,8 +97,9 @@ export default function Canteen() {
   const currentVote=localVote?localVote.id:myVote
   const voteCount=localVote?.votes??c.votes
   const fav = currentVote === c.id
-  const open = isOpen(c,now)
+  const open = canteenIsOpenAppearance(c, now)
   const status = canteenStatusLabel(c, now)
+  const superScore = canteenSuper(foods)
   const directions = c.lat != null && c.lng != null ? canteenDirectionsLink(c) : null
   const photoActionLabel = photoBusy ? 'Uploading photo…' : 'Add photo'
   const share = async()=>{if(await shareLink('/canteens/'+c.id,c.name+' · MoraPlates')==='copied')toast('Canteen link copied')}
@@ -182,21 +183,26 @@ export default function Canteen() {
 
   const info = (
     <div className="ctx">
-      {c.votes > 0 && <span className="pill">#{rank} this week</span>}
+      {c.votes > 0 && (
+        <span className="pill">
+          #{rank} this week
+          {!foods.length && <small style={{ display: 'block', fontWeight: 700, opacity: .85 }}>votes · menu not filled yet</small>}
+        </span>
+      )}
       <h2>{c.name}</h2>
       <p>{c.location} · <span className={'open ' + (open ? 'y' : 'n')}>{status}, {hourLabel(c.opensAt)} to {hourLabel(c.closesAt)}</span></p>
       {c.knownFor && <p>Known for {c.knownFor.toLowerCase()}</p>}
       <div className="cacts canteen-actions">
         {!photos.length && (
           <button ref={voteBtn} className={'btn' + (fav ? ' voted' : '')} aria-pressed={fav} onClick={vote} disabled={voting}>
-            {fav ? <><CheckIcon />Your favourite canteen</> : <><HeartIcon />Vote as my favourite</>}
+            {fav ? <><CheckIcon />Your favourite canteen</> : <><TrophyIcon size={18} />Vote as my favourite</>}
           </button>
         )}
         <div className="canteen-action-icons" role="group" aria-label="Canteen actions">
           {photos.length > 0 && (
             <button ref={voteBtn} type="button" className="social-icon" aria-label="Vote as my favourite"
               title={fav ? 'Your favourite canteen' : 'Vote as my favourite'} aria-pressed={fav} onClick={vote} disabled={voting}>
-              <HeartIcon size={19} />
+              {fav ? <CheckIcon size={19} /> : <TrophyIcon size={19} />}
             </button>
           )}
           <button type="button" className="social-icon" aria-label={photoActionLabel} title={photoActionLabel} disabled={photoBusy}
@@ -276,7 +282,10 @@ export default function Canteen() {
 
       <div className="stats rise" style={{ '--i': 1 }}>
         <div><CountUp to={voteCount} /><span>votes this week</span></div>
-        <div><CountUp to={canteenSuper(foods)} suffix="%" /><span>ratings say Super</span></div>
+        <div>
+          {superScore == null ? <b>—</b> : <CountUp to={superScore} suffix="%" />}
+          <span>{superScore == null ? 'No ratings yet' : 'ratings say Super'}</span>
+        </div>
         <div><CountUp to={ratings} /><span>ratings</span></div>
         <div><CountUp to={foods.length} /><span>foods on the menu</span></div>
       </div>
@@ -312,12 +321,18 @@ export default function Canteen() {
               </div>
             )
           })}
-          {!menu.length && <p style={{ color: 'var(--mut)', padding: '12px 0' }}>No foods yet. Add the first one below.</p>}
+          {!menu.length && (
+            <div className="empty" style={{ padding: '20px 8px' }}>
+              <h3>Menu not filled yet</h3>
+              <p>Add a food below, or post a plate so others know what is cooking.</p>
+              <button className="btn sm" type="button" onClick={() => openPost(c.id)}>Post your plate</button>
+            </div>
+          )}
           <AddFood canteenId={c.id} names={foods.map(f => f.name.toLowerCase())} onAdded={() => invalidate(...FOOD_READS)} />
         </div>
 
         <div className="side rise" style={{ '--i': 3 }}>
-          {c.lat != null ? (
+          {c.lat != null && c.lng != null ? (
             <div className="card mapcard">
               <MapView points={[{ id: c.id, lat: c.lat, lng: c.lng, label: c.name }]} height={220} />
             </div>

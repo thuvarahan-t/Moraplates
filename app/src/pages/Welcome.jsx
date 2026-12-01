@@ -21,7 +21,7 @@ const TABS = [
 
 /** Sign in / Create account tabs with a @uom.lk email and a password (Welcome design). */
 export default function Welcome() {
-  const { session, signIn, signUp } = useAuth()
+  const { ready, session, signIn, signUp } = useAuth()
   const { toast } = useFx()
   const [mode, setMode] = useState('in')
   const [from, setFrom] = useState('left') // which side the new panel slides in from
@@ -34,7 +34,7 @@ export default function Welcome() {
   const [forgot, setForgot] = useState(false)
   const tabRefs = useRef({})
 
-  if (session) return <Navigate to="/" replace />
+  if (ready && session) return <Navigate to="/" replace />
 
   const up = mode === 'up'
   const tab = TABS.find(t => t.id === mode)
@@ -134,7 +134,8 @@ export default function Welcome() {
                 <input id="auth-password" type={showPassword ? 'text' : 'password'}
                   autoComplete={up ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} value={password}
                   onChange={e => { setPassword(e.target.value); setErr('') }} />
-                <button type="button" aria-controls="auth-password" aria-label={showPassword ? 'Hide password' : 'Show password'}
+                <button type="button" aria-controls="auth-password" aria-pressed={showPassword}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(visible => !visible)}>
                   <PasswordPlateIcon open={showPassword} />
                 </button>

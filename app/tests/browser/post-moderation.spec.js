@@ -85,20 +85,20 @@ test('a moderator can delete the photo and then the post from its regular page',
   const deletePost = page.getByRole('button', { name: 'Delete post', exact: true })
   await expect(deletePhoto).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit your post' })).toHaveCount(0)
-  page.once('dialog', dialog => dialog.dismiss())
   await deletePhoto.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
   expect(actions).toEqual([])
 
-  page.once('dialog', dialog => dialog.accept())
   await deletePhoto.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(deletePhoto).toHaveCount(0)
   await expect(page.locator('.post-media .photo')).toHaveCount(0)
   await expect(page.getByText('Lunch today', { exact: false })).toBeVisible()
   expect(actions).toEqual([{ kind: 'post_photos', p: { id: postId, photo_path: photoPath } }])
   expect(removedFiles).toEqual([photoPath])
 
-  page.once('dialog', dialog => dialog.accept())
   await deletePost.click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click()
   await expect(page).toHaveURL(appUrl)
   expect(actions).toEqual([
     { kind: 'post_photos', p: { id: postId, photo_path: photoPath } },

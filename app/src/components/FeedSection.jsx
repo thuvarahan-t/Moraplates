@@ -1,29 +1,29 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CircleCheck, RefreshCw } from 'lucide-react'
 import Dropdown from './Dropdown'
 import People from './People'
 import PostCard from './PostCard'
 import Loader from './Loader'
 import { useFeed } from '../data/feed'
+import { computePostOrder, orderedPosts } from '../lib/feedOrder'
 import { usePost } from '../lib/post'
 
 const SORTS = [{ value: 'new', label: 'Latest' }, { value: 'hot', label: 'Most liked' }]
 
 function usePostOrder(posts, freshCount, scope, sort) {
-  const [order, setOrder] = useState(null)
-  const sameOrder = order?.scope === scope && order.sort === sort && order.ids.length <= posts.length
-  let ids = sameOrder ? order.ids : []
-  if (!sameOrder || ids.length !== posts.length) {
-    // Rerank the loaded cards when the sort changes, then keep later batches below them.
-    const compare = sort === 'hot' ? (a, b) => b.likes - a.likes : (a, b) => b.createdAt - a.createdAt
-    const split = Math.max(ids.length, freshCount)
-    const freshIds = posts.slice(ids.length, split).sort(compare).map(p => p.id)
-    const pastIds = posts.slice(split).sort(compare).map(p => p.id)
-    ids = [...ids, ...freshIds, ...pastIds]
-    setOrder({ scope, sort, ids })
-  }
-  const byId = new Map(posts.map(p => [p.id, p]))
-  return ids.map(id => byId.get(id))
+  const previous = useRef(null)
+  const order = useMemo(() => {
+    const next = computePostOrder({
+      posts,
+      freshCount,
+      scope,
+      sort,
+      previous: previous.current,
+    })
+    previous.current = next
+    return next
+  }, [posts, freshCount, scope, sort])
+  return orderedPosts(posts, order.ids)
 }
 
 export default function FeedSection({ canteens }) {

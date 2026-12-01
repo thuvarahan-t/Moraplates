@@ -39,7 +39,8 @@ function PasswordInput({ id, label, value, onChange, autoFocus }) {
       <div className="password-field">
         <input id={id} type={show ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false}
           autoFocus={autoFocus} value={value} onChange={e => onChange(e.target.value)} />
-        <button type="button" aria-controls={id} aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(v => !v)}>
+        <button type="button" aria-controls={id} aria-pressed={show}
+          aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(v => !v)}>
           <PasswordPlateIcon open={show} />
         </button>
       </div>

@@ -313,7 +313,7 @@ async function fetchPhotosPerCanteen(limit) {
     .order('created_at', { referencedTable: 'photos', ascending: false })
     .order('id', { referencedTable: 'photos', ascending: false })
     .limit(limit, { referencedTable: 'photos' }))
-  return rows.flatMap(row => (row.photos ?? []).map(toCanteenPhoto))
+  return rows.flatMap(row => (row.photos ?? []).slice(0, limit).map(toCanteenPhoto))
 }
 
 export async function addCanteenPhoto(userId, canteenId, file) {

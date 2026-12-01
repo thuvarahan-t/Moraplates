@@ -23,7 +23,9 @@ export const Brand = props => (
 export default function Header() {
   const { pathname } = useLocation()
   const { openPost } = usePost()
-  const { profile, session } = useAuth()
+  const { profile, session, ready } = useAuth()
+  const signedIn = !!session
+  const signedOut = ready && !session
   const nav = useRef(null)
   const ind = useRef(null)
 
@@ -51,10 +53,11 @@ export default function Header() {
           <span className="ind" aria-hidden="true" ref={ind} />
           {TABS.map(t => <NavLink key={t.to} to={t.to} end={t.end}>{t.label}</NavLink>)}
         </nav>
-        {supabase && !session && <Link className="btn sm ghost" to="/welcome">Sign in</Link>}
+        {supabase && signedOut && <Link className="btn sm ghost" to="/welcome">Sign in</Link>}
         <button className="btn sm" onClick={openPost}><PlusIcon />Post your plate</button>
-        {supabase && session && <NotificationBell key={session.user.id} />}
-        <Link className="me" to={profile ? '/profile' : '/welcome'} aria-label={profile ? 'Your profile' : 'Sign in'}>
+        {supabase && signedIn && <NotificationBell key={session.user.id} />}
+        <Link className="me" to={signedOut ? '/welcome' : '/profile'}
+          aria-label={signedOut ? 'Sign in' : 'Your profile'}>
           {profile?.avatar ? <img src={profile.avatar} alt="" /> : profile ? initialsOf(profile.fullName) : <UserIcon />}
         </Link>
       </div>

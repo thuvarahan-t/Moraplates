@@ -4,11 +4,11 @@
 import { DEFAULT_CANTEEN_HOURS } from '../lib/food.js'
 
 export const SAMPLE_CANTEENS = [
-  { id: 'it', name: 'IT canteen', location: 'Near the IT faculty', knownFor: 'Chicken kottu', votes: 312, colour: '#E8492F' },
-  { id: 'main', name: 'Main canteen', location: 'Beside the library', knownFor: 'Rice and curry', votes: 268, colour: '#E09A12' },
-  { id: 'civil', name: 'Civil canteen', location: 'Civil faculty block', knownFor: 'String hoppers', votes: 190, colour: '#2F9E5B' },
-  { id: 'juice', name: 'Juice bar', location: 'Near the ground', knownFor: 'Faluda', votes: 145, colour: '#D4537E' },
-  { id: 'hostel', name: 'Hostel canteen', location: 'Inside the hostel premises', knownFor: 'Egg roti', votes: 98, colour: '#7F77DD' },
+  { id: 'it', name: 'IT canteen', location: 'Near the IT faculty', knownFor: 'Chicken kottu', votes: 312, colour: '#E8492F', lat: 6.7968, lng: 79.9014 },
+  { id: 'main', name: 'Main canteen', location: 'Beside the library', knownFor: 'Rice and curry', votes: 268, colour: '#E09A12', lat: 6.7962, lng: 79.9006 },
+  { id: 'civil', name: 'Civil canteen', location: 'Civil faculty block', knownFor: 'String hoppers', votes: 190, colour: '#2F9E5B', lat: 6.7974, lng: 79.8998 },
+  { id: 'juice', name: 'Juice bar', location: 'Near the ground', knownFor: 'Faluda', votes: 145, colour: '#D4537E', lat: 6.7956, lng: 79.9019 },
+  { id: 'hostel', name: 'Hostel canteen', location: 'Inside the hostel premises', knownFor: 'Egg roti', votes: 98, colour: '#7F77DD', lat: 6.7981, lng: 79.9026 },
 ].map(canteen => ({ ...DEFAULT_CANTEEN_HOURS, ...canteen }))
 
 export const SAMPLE_FOODS = [

@@ -65,19 +65,28 @@ export default function HomeBanner({ canteens }) {
     <section className="bnr rise" aria-label="Canteen slideshow">
       <div className="bnr-track" ref={track} onScroll={updatePosition}
         onPointerDown={() => { target.current = null }} onWheel={() => { target.current = null }}>
-        {slides.map(({ canteen, photo }, index) => (
-          <Link key={photo.id} className="bnr-slide" to={`/canteens/${canteen.id}`}
-            aria-label={`${canteen.name}, see the canteen`} aria-hidden={index !== active}
-            tabIndex={index === active ? undefined : -1}>
-            <ContentPhoto className="bnr-photo" src={photo.url} alt="" loading={index === 0 ? 'eager' : 'lazy'} />
-            {photo.by && <Credit name={photo.by} />}
-            <div className="bnr-txt">
-              <h2>{canteen.name}</h2>
-              <p>{canteen.knownFor ? `Known for ${canteen.knownFor.toLowerCase()} · ` : ''}{canteen.location}</p>
-            </div>
-          </Link>
-        ))}
+        {slides.map(({ canteen, photo }, index) => {
+          const near = Math.abs(index - active) <= 1 || (active === 0 && index === count - 1) || (active === count - 1 && index === 0)
+          return (
+            <Link key={photo.id} className="bnr-slide" to={`/canteens/${canteen.id}`}
+              aria-label={index === active ? `${canteen.name}, see the canteen` : undefined}
+              aria-hidden={index !== active}
+              tabIndex={index === active ? undefined : -1}>
+              {near ? (
+                <ContentPhoto className="bnr-photo" src={photo.url} alt="" loading={index === active ? 'eager' : 'lazy'} />
+              ) : (
+                <div className="bnr-photo" aria-hidden="true" />
+              )}
+              {near && photo.by && <Credit name={photo.by} />}
+              <div className="bnr-txt">
+                <h2 aria-hidden={index !== active}>{canteen.name}</h2>
+                <p aria-hidden={index !== active}>{canteen.knownFor ? `Known for ${canteen.knownFor.toLowerCase()} · ` : ''}{canteen.location}</p>
+              </div>
+            </Link>
+          )
+        })}
       </div>
+      <p className="sr" aria-live="polite">{activeSlide.canteen.name}</p>
       {removal.allowed && (activeSlide.photo.path || activeSlide.canteen.photoPath) && (
         <button ref={removeButton} type="button" className="gbtn ptrash" disabled={removal.busy}
           aria-label={`Delete slideshow photo for ${activeSlide.canteen.name}`} title="Delete slideshow photo" onClick={removeCurrentPhoto}>

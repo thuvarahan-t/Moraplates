@@ -13,6 +13,7 @@ import Loader from '../components/Loader'
 import CountUp from '../components/CountUp'
 import Dish from '../components/Dish'
 import VerifiedBadge from '../components/VerifiedBadge'
+import { askConfirm } from '../components/ConfirmDialog'
 import { BackIcon, CameraIcon, CheckIcon, HeartIcon, LockIcon, LogOutIcon, PencilIcon } from '../components/icons'
 import { useAuth, useModeration } from '../lib/auth'
 import { badgesFor, isVerifiedProfile } from '../lib/badges'
@@ -112,6 +113,10 @@ function OwnProfile({ uid, email, profile, details }) {
   const { data, error, reload } = details
   const [editing, setEditing] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const startPost = () => {
+    setEditing(false)
+    openPost()
+  }
   // New accounts start with the email name ("thuvarahant.23"); nudge them to set a real one.
   const needsName = profile.fullName === email.split('@')[0]
   const sub = [profile.faculty, profile.batch].filter(Boolean).join(' · ') || email
@@ -150,7 +155,7 @@ function OwnProfile({ uid, email, profile, details }) {
         <div className="pro-acts">
           <RemoveProfilePhoto profile={profile} disabled={uploading} onRemoved={refreshProfile} />
           <button className="btn sm ghost" onClick={() => setEditing(v => !v)}>{editing ? 'Close' : <><PencilIcon />Edit profile</>}</button>
-          <button className="btn sm" onClick={() => openPost()}>Post your plate</button>
+          <button className="btn sm" onClick={startPost}>Post your plate</button>
         </div>
       </>}
       below={<>{(editing || needsName) && <EditProfile uid={uid} profile={profile} onDone={() => setEditing(false)} />}</>}
@@ -193,7 +198,7 @@ function RemoveProfilePhoto({ profile, disabled, onRemoved }) {
   if (!allowed || !avatarPath || avatarPath === removedPath) return null
 
   async function remove() {
-    if (busy || disabled || !window.confirm('Remove this profile photo?')) return
+    if (busy || disabled || !(await askConfirm('Remove this profile photo?'))) return
     setBusy(true)
     try {
       const { storageRemoved } = await moderateContent('profile_avatars', id, avatarPath)

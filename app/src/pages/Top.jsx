@@ -3,13 +3,13 @@ import { supabase } from '../lib/supabase'
 import { applyVote } from '../lib/vote'
 import { Link } from '../components/NavLinks'
 import CanteenThumb, { firstPhotoByCanteen } from '../components/CanteenThumb'
-import { CheckIcon, CrownIcon, HeartIcon } from '../components/icons'
+import { CheckIcon, CrownIcon, TrophyIcon } from '../components/icons'
 import { useAuth } from '../lib/auth'
 import Avatar from '../components/Avatar'
 import Loader from '../components/Loader'
 import VotesChart from '../components/VotesChart'
 import { plural } from '../lib/format'
-import { byVotes, superPercent, totalRatings } from '../lib/food'
+import { TOP_DISH_MIN_RATINGS, byVotes, ratingChip, superPercent, totalRatings } from '../lib/food'
 import { centreOf, useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
@@ -18,8 +18,8 @@ import { castVote, fetchCanteenGallery, fetchMyVote, fetchTopFoodies, friendly, 
 import { CANTEEN_GALLERY_KEY, MY_VOTE_KEY, VOTE_READS } from '../data/readKeys'
 import { useCatalogData } from '../data/useHomeData'
 
-const MIN_RATINGS = 3 // a dish needs this many ratings to rank
 const EMPTY = []
+const VOTE_BOARD_PREVIEW = 8
 
 /** Podium, top dishes, top foodies (renderTop() in index.html). */
 export default function Top() {
@@ -38,8 +38,9 @@ export default function Top() {
   const loaded = !!catalog.data && !!foodies.data && !!gallery.data && (!uid || !!vote.data)
   const catalogCanteens = catalog.data?.canteens
   const canteens = useMemo(() => catalogCanteens ? [...catalogCanteens].sort(byVotes) : EMPTY, [catalogCanteens])
-  const dishes = (catalog.data?.foods ?? []).filter(f => totalRatings(f) >= MIN_RATINGS)
-    .sort((a, b) => superPercent(b) - superPercent(a) || totalRatings(b) - totalRatings(a)).slice(0, 5)
+  const foods = catalog.data?.foods ?? EMPTY
+  const dishes = useMemo(() => foods.filter(f => totalRatings(f) >= TOP_DISH_MIN_RATINGS)
+    .sort((a, b) => superPercent(b) - superPercent(a) || totalRatings(b) - totalRatings(a)).slice(0, 5), [foods])
   const nameOf = id => canteens.find(c => c.id === id)?.name ?? ''
 
   // Podium order: 2nd, 1st, 3rd
@@ -67,17 +68,20 @@ export default function Top() {
       <div className="two">
         <div className="card" style={{ overflow: 'hidden' }}>
           <div style={{ padding: '18px 18px 4px' }}><h3>Top dishes</h3></div>
-          {dishes.map((f, i) => (
-            <Link key={f.id} className="rk rise" to={`/canteens/${f.canteenId}`} style={{ '--i': i, textDecoration: 'none', color: 'inherit' }}>
-              <span className="n">{i + 1}</span>
-              <div className="mi">
-                <b>{f.name}</b><small>{nameOf(f.canteenId)} · Rs {f.price}</small>
-                <div className="bar" style={{ maxWidth: 260 }}><i style={{ '--w': superPercent(f) + '%', '--cc': 'var(--leaf)' }} /></div>
-              </div>
-              <span className="rt sup">{superPercent(f)}% Super</span>
-            </Link>
-          ))}
-          {!dishes.length && <p className="rk" style={{ color: 'var(--mut)' }}>Dishes show up here once they have {MIN_RATINGS} ratings.</p>}
+          {dishes.map((f, i) => {
+            const [chipClass, chipLabel] = ratingChip(f)
+            return (
+              <Link key={f.id} className="rk rise" to={`/canteens/${f.canteenId}`} style={{ '--i': i, textDecoration: 'none', color: 'inherit' }}>
+                <span className="n">{i + 1}</span>
+                <div className="mi">
+                  <b title={f.name}>{f.name}</b><small>{nameOf(f.canteenId)} · Rs {f.price}</small>
+                  <div className="bar" style={{ maxWidth: 260 }}><i style={{ '--w': superPercent(f) + '%', '--cc': 'var(--leaf)' }} /></div>
+                </div>
+                <span className={'rt ' + chipClass}>{chipLabel}</span>
+              </Link>
+            )
+          })}
+          {!dishes.length && <p className="rk" style={{ color: 'var(--mut)' }}>Dishes show up here once they have {TOP_DISH_MIN_RATINGS} rating.</p>}
         </div>
         <div>
           <h3 style={{ marginBottom: 12 }}>Top foodies</h3>
@@ -102,10 +106,18 @@ function VoteBoard({ canteens, myVote, photos, onVoted }) {
   const { toast, confetti } = useFx()
   const gate = useSignInGate()
   const [busy, setBusy] = useState(null)
+  const [showAll, setShowAll] = useState(false)
   const [local,setLocal]=useState({canteens,myVote})
   useEffect(()=>setLocal({canteens,myVote}),[canteens,myVote])
   const thumbs = firstPhotoByCanteen(photos)
-  const list = [...local.canteens].sort((a, b) => a.name.localeCompare(b.name)) // stable order while votes move
+  const list = useMemo(() => {
+    const rows = [...local.canteens].sort((a, b) => (b.votes - a.votes) || a.name.localeCompare(b.name))
+    if (showAll || rows.length <= VOTE_BOARD_PREVIEW) return rows
+    const preview = rows.filter(c => c.votes > 0)
+    if (preview.length >= VOTE_BOARD_PREVIEW) return preview
+    return rows.slice(0, VOTE_BOARD_PREVIEW)
+  }, [local.canteens, showAll])
+  const hiddenZeroVotes = !showAll && local.canteens.some(c => c.votes === 0) && local.canteens.length > list.length
 
   const vote = async (c, e) => {
     if (busy || !gate('to vote')) return
@@ -145,15 +157,20 @@ function VoteBoard({ canteens, myVote, photos, onVoted }) {
             <div key={c.id} className={'vrow' + (mine ? ' mine' : '')}>
               <Link to={`/canteens/${c.id}`} className="vlink">
                 <CanteenThumb canteen={c} photo={thumbs[c.id]} size={52} />
-                <span className="vi"><b>{c.name}</b><small>{plural(c.votes, 'vote')} · {pct}% of votes</small><span className="vote-meter" aria-hidden="true"><i style={{width:pct+'%'}}/></span></span>
+                <span className="vi"><b title={c.name}>{c.name}</b><small>{plural(c.votes, 'vote')} · {pct}% of votes</small><span className="vote-meter" aria-hidden="true"><i style={{width:pct+'%'}}/></span></span>
               </Link>
               <button className={'btn sm' + (mine ? ' voted' : '')} aria-pressed={mine} disabled={!!busy} onClick={e => vote(c, e)}>
-                {busy===c.id?'Saving…':mine ? <><CheckIcon />Voted</> : <><HeartIcon />Vote</>}
+                {busy===c.id?'Saving…':mine ? <><CheckIcon />Voted</> : <><TrophyIcon size={16} />Vote</>}
               </button>
             </div>
           )
         })}
       </div>
+      {hiddenZeroVotes && (
+        <button type="button" className="btn sm ghost wide" style={{ marginTop: 12 }} onClick={() => setShowAll(true)}>
+          Show all canteens
+        </button>
+      )}
     </div>
   )
 }

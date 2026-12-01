@@ -41,7 +41,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   const nameInput = useRef(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { session } = useAuth()
+  const { session, ready } = useAuth()
   const { toast, confetti } = useFx()
   const editPost = request.post
 
@@ -57,10 +57,10 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Signed out: send them to sign in instead of letting them fill in a form they can't submit.
-  const needsSignIn = supabase && !session
+  // Wait for the access check before treating a missing session as signed out.
+  const needsSignIn = supabase && ready && !session
   const wrongAuthor = editPost && session?.user.id !== editPost.userId
-  const { data: menu, error: menuError } = useQuery(COMPOSER_MENU_KEY, loadMenu, { enabled: !needsSignIn && !wrongAuthor })
+  const { data: menu, error: menuError } = useQuery(COMPOSER_MENU_KEY, loadMenu, { enabled: ready && !needsSignIn && !wrongAuthor })
   useEffect(() => {
     if (!needsSignIn) return
     onClose()
@@ -69,10 +69,10 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   }, [needsSignIn, onClose, navigate, toast, editPost])
 
   useEffect(() => {
-    if (needsSignIn) return
+    if (!ready || needsSignIn) return
     if (wrongAuthor) { onClose(); return }
     dlg.current?.showModal()
-  }, [needsSignIn, wrongAuthor, onClose])
+  }, [ready, needsSignIn, wrongAuthor, onClose])
 
   useEffect(() => {
     if (menuError) setErr("Couldn't load the menu. Check your connection.")
@@ -85,7 +85,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
 
   useEffect(() => { if (fid === NEW) nameInput.current?.focus({ preventScroll: false }) }, [fid])
 
-  if (needsSignIn || wrongAuthor) return null
+  if (!ready || needsSignIn || wrongAuthor) return null
 
   const pickPhoto = e => {
     const f = e.target.files?.[0]
@@ -148,7 +148,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
       toast('Plate posted to the feed')
     } catch (e2) {
       if (uploadedPath) await supabase.storage.from('photos').remove([uploadedPath])
-      console.error(e2)
+      if (import.meta.env.DEV) console.error(e2)
       if (editPost && e2.code === '23503') setErr('That food is no longer available at this canteen. Choose another.')
       else if (editPost && e2.code === '42501') setErr(e2.message)
       else setErr(friendly(e2))

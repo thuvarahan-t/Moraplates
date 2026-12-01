@@ -38,7 +38,7 @@ export function useLikeToggle(postsRef, setPosts) {
     apply(liked)
     if (supabase) {
       const write = setLike(id, userId, liked).then(() => cache.evict(...POST_READS)).catch(err => {
-        console.error(err)
+        if (import.meta.env.DEV) console.error(err)
         apply(!liked)
         toast("Couldn't save your like. Try again.")
       }).finally(() => pendingLikes.delete(id))
@@ -139,7 +139,7 @@ export function useFeed(canteenId) {
         setPage({ cursor: first.cursor, past: first.past })
       } catch (e) {
         if (!isCurrent()) return
-        console.error('Feed query failed', e.code, e.message)
+        if (import.meta.env.DEV) console.error('Feed query failed', e.code, e.message)
         setError(e)
         setPosts([])
       }
@@ -154,7 +154,9 @@ export function useFeed(canteenId) {
     run.seen.add(String(id))
     setSeenCount(count => count + 1)
     rememberSeen(userId, id)
-    if (supabase && userId) markPostSeen(id).catch(e => console.warn('Seen history sync failed', e.message))
+    if (supabase && userId) markPostSeen(id).catch(e => {
+      if (import.meta.env.DEV) console.warn('Seen history sync failed', e.message)
+    })
   }, [start, userId])
 
   const fetchNext = useCallback((run, after, displayed) => fetchFollowingPage(cache, userId, canteenId, after, {

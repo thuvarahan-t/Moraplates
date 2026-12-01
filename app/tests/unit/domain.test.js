@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cropRect} from '../../src/lib/crop.js'
-import {canteenStatusLabel,homeCanteenSlides,hourLabel,isOpen,isReportedClosed,isReportedOpen,lastReportLabel,withPrimaryPhoto} from '../../src/lib/food.js'
+import {HOME_BANNER_SLIDE_LIMIT,canteenStatusLabel,homeCanteenSlides,hourLabel,isLastReportActive,isOpen,isReportedClosed,isReportedOpen,lastReportLabel,withPrimaryPhoto} from '../../src/lib/food.js'
 import {applyVote} from '../../src/lib/vote.js'
 import {readSeen,rememberSeen} from '../../src/lib/seen.js'
 
@@ -47,11 +47,13 @@ test('day-long closure and reopening labels show the latest report in Colombo ti
   const now = Date.parse(report)
   const closed = { opensAt: 6, closesAt: 17, closedUntil: end, closedTodayUntil: end, lastReportedStatus: 'closed', lastReportedAt: report }
   assert.equal(canteenStatusLabel(closed, now), 'Closed today')
-  assert.match(lastReportLabel(closed), /Last reported closed on .*6:30.*Colombo time/)
+  assert.match(lastReportLabel(closed, now), /Last reported closed on .*6:30.*Colombo time/)
   assert.equal(canteenStatusLabel(closed, Date.parse(end)), 'Closed')
+  assert.equal(lastReportLabel(closed, Date.parse(end)), null)
+  assert.equal(isLastReportActive(closed, Date.parse(end)), false)
   const opened = { opensAt: 6, closesAt: 17, openUntil: end, lastReportedStatus: 'open', lastReportedAt: report }
   assert.equal(canteenStatusLabel(opened, now), 'Opened')
-  assert.match(lastReportLabel(opened), /Last reported open on .*6:30.*Colombo time/)
+  assert.match(lastReportLabel(opened, now), /Last reported open on .*6:30.*Colombo time/)
 })
 test('the primary photo leads a canteen gallery even when omitted from the newest photos', () => {
   const primaryPhoto = { id: 'selected' }
@@ -59,22 +61,24 @@ test('the primary photo leads a canteen gallery even when omitted from the newes
   assert.deepEqual(withPrimaryPhoto({ primaryPhoto }, [recent]), [primaryPhoto, recent])
   assert.deepEqual(withPrimaryPhoto({ primaryPhoto }, [recent, primaryPhoto]), [primaryPhoto, recent])
 })
-test('home canteen slides use up to five recent photos and skip canteens without photos', () => {
+test('home canteen slides prefer top venues, trim primary photos, and respect the global cap', () => {
   const gallery = Array.from({ length: 6 }, (_, index) => ({
     id: `photo-${index + 1}`, canteenId: 'busy', url: `/photo-${index + 1}.jpg`,
   }))
   const canteens = [
     { id: 'empty', votes: 20 },
     { id: 'legacy', votes: 5, photo: '/legacy.jpg' },
-    { id: 'busy', votes: 10, primaryPhoto: gallery.at(-1) },
+    { id: 'busy', votes: 10, primaryPhoto: gallery[2] },
   ]
   const summarize = slides => slides.map(({ canteen, photo }) => [canteen.id, photo.id])
   assert.deepEqual(summarize(homeCanteenSlides(canteens, gallery)), [
-    ['busy', 'photo-1'], ['busy', 'photo-2'], ['busy', 'photo-3'], ['busy', 'photo-4'], ['busy', 'photo-5'], ['legacy', 'legacy'],
+    ['busy', 'photo-3'], ['busy', 'photo-1'], ['legacy', 'legacy'],
   ])
-  canteens[2].primaryPhoto = gallery[2]
-  assert.deepEqual(homeCanteenSlides(canteens, gallery)[0].photo, gallery[2])
   assert.deepEqual(homeCanteenSlides([canteens[0]]), [])
+  const many = Array.from({ length: 20 }, (_, index) => ({
+    id: `c${index}`, votes: 100 - index, photo: `/c${index}.jpg`,
+  }))
+  assert.ok(homeCanteenSlides(many).length <= HOME_BANNER_SLIDE_LIMIT)
 })
 test('switching or removing one vote preserves counts and input',()=>{
   const c=[{id:'a',votes:2},{id:'b',votes:3}]

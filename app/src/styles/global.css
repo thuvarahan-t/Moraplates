@@ -4,7 +4,8 @@
    COLOUR and TYPE: cream ground, UoM maroon leads, tomato accent, mustard and leaf as food; Bricolage Grotesque (brand logo face) + DM Sans
    LAYOUT: sticky header with sliding tab pill, hash-routed views on a 1240px column, bottom bar on phones */
 :root{color-scheme:light dark;
---bg:light-dark(#FFF4E4,#170C0E);--card:light-dark(#FFFFFF,#24151A);--ink:light-dark(#2A1A17,#FBEFE6);--mut:light-dark(#6E5A54,#C4AEA6);
+--bg:light-dark(#FFF4E4,#170C0E);--card:light-dark(#FFFFFF,#24151A);--ink:light-dark(#2A1A17,#FBEFE6);--mut:light-dark(#5F4F4A,#C4AEA6);
+--app-bottom-chrome:0px;
 --brand:light-dark(#6B1E2A,#F3B6A6);--btn:light-dark(#6B1E2A,#E8492F);--btnk:light-dark(#FFF4E4,#1A0B0D);
 --tom:#E8492F;--tomt:light-dark(#C23A22,#FF8A70);--mus:#F2A922;--leaf:#2F9E5B;
 --line:light-dark(#EADBC8,#3A262B);--chip:light-dark(#F4ECE2,#2E1C21);--soft:light-dark(#F7E3D0,#2E1A1E);
@@ -221,8 +222,8 @@ fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
 .newf{display:flex;flex-wrap:wrap;gap:10px;animation:rise .4s var(--ease)}
 .wide{width:100%;min-height:56px;font-size:17px}
 /* toast, confetti, footer, mobile nav */
-#toast{position:fixed;left:50%;bottom:24px;z-index:50;transform:translate(-50%,240%);opacity:0;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;transition:transform .5s var(--spring);display:flex;gap:8px;align-items:center;max-width:calc(100vw - 32px)}
-#toast.on{transform:translate(-50%,0);opacity:1}#toast{transition:transform .5s var(--spring),opacity .3s}
+#toast{position:fixed;left:50%;bottom:24px;z-index:50;transform:translate(-50%,240%);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;transition:transform .5s var(--spring),opacity .3s;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 32px)}
+#toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .cf{position:fixed;width:8px;height:12px;border-radius:2px;pointer-events:none;z-index:99;animation:cf .9s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes cf{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
 footer{border-top:1px solid var(--line);margin-top:24px}
@@ -231,7 +232,6 @@ footer{border-top:1px solid var(--line);margin-top:24px}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "c";min-height:0}.stage{height:360px;min-height:0}.hc{margin-top:0}
 .duo,.two,.hot,.chero{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.tabs,.hw>.btn{display:none}.me{display:flex}
-body{padding-bottom:86px}#toast{bottom:100px}
 .clist{grid-template-columns:minmax(0,1fr)}.chips .sp{display:none}.podium{gap:8px}.pn{font-size:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -239,17 +239,17 @@ body{padding-bottom:86px}#toast{bottom:100px}
 /* index.html skipped view transitions entirely under reduced motion; the
    React router always starts one, so silence its pseudo-elements here. */
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-/* Feed-first home: heading + hot plate bar (from the Feed design screen) */
-.today{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;margin-bottom:24px}
-.today h1{font-size:clamp(28px,3.6vw,44px);flex:1 1 320px}
-.hotbar{display:flex;align-items:center;gap:12px;flex:0 1 420px;background:var(--btn);color:var(--btnk);border-radius:18px;padding:14px 16px;text-decoration:none;transition:transform .25s var(--spring),box-shadow .3s}
+/* Feed-first home: greeting stacked above the hot plate bar */
+.today{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin-bottom:24px}
+.today h1{font-size:clamp(28px,3.6vw,44px);width:100%}
+.hotbar{display:flex;align-items:center;gap:12px;width:100%;max-width:520px;background:var(--btn);color:var(--btnk);border-radius:18px;padding:14px 16px;text-decoration:none;transition:transform .25s var(--spring),box-shadow .3s}
 .hotbar:hover{transform:translateY(-2px);box-shadow:var(--sh)}
 .hotbar .hi{width:44px;height:44px;border-radius:12px;background:light-dark(#E8492F,#6B1E2A);color:#FFF;display:grid;place-items:center;flex:none}
 .hotbar .hbt{flex:1;display:flex;flex-direction:column;gap:1px;line-height:1.3}
 .hotbar small{font-size:12px;font-weight:700;opacity:.75}
 .hotbar b{font:800 17px/1.2 'Bricolage Grotesque',sans-serif}
 .hotbar .hbt span{font-size:13px;opacity:.85}
-@media(max-width:760px){.today h1{flex-basis:100%}.hotbar{flex-basis:100%}
+@media(max-width:760px){.hotbar{max-width:none}
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*max(5vw,16px));padding-inline:max(5vw,16px)}
 .chips.scroll::-webkit-scrollbar{display:none}.chips.scroll .chip{flex:none}
 .post .dish{aspect-ratio:16/9}.post .dish i{width:min(42%,170px)}}
@@ -306,7 +306,8 @@ body{padding-bottom:86px}#toast{bottom:100px}
 .wl-form>.fl{flex:none}
 /* Floating bottom bar (phones) */
 @media(max-width:760px){
-body{padding-bottom:104px}#toast{bottom:108px}
+:root{--app-bottom-chrome:calc(80px + env(safe-area-inset-bottom,0px))}
+body{padding-bottom:var(--app-bottom-chrome)}#toast{bottom:calc(var(--app-bottom-chrome) + 12px)}
 .bnav{
   display:grid;position:fixed;z-index:30;inset-inline:0;
   bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin-inline:auto;width:min(440px,calc(100% - 24px));
@@ -606,8 +607,15 @@ main{padding-bottom:clamp(24px,4vw,48px)}
 .password-field input{width:100%;padding-inline-end:50px}
 .password-field input::-ms-reveal{display:none}
 .password-field button{position:absolute;inset-block:2px;inset-inline-end:2px;display:grid;place-items:center;width:44px;border:0;border-radius:12px;background:none;color:var(--mut);cursor:pointer}
-.password-field button:hover{background:var(--chip);color:var(--brand)}
+.password-field button:hover,.password-field button[aria-pressed=true]{background:var(--chip);color:var(--brand)}
+.password-field button[aria-pressed=true]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 28%,transparent)}
 .password-field button:focus-visible{outline-offset:-2px}
+.confirm-dialog{border:0;border-radius:18px;padding:22px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.confirm-dialog::backdrop{background:rgba(41,28,25,.42)}
+.confirm-dialog p{margin:0;font-size:15px;line-height:1.45}
+.confirm-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.welcome-main{padding-bottom:0!important}
+.wl-top{padding-top:clamp(18px,4vh,36px)}
 .password-plate-lid{
   transform-box:view-box;
   transform-origin:12px 18.5px;

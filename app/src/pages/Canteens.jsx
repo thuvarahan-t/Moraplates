@@ -14,7 +14,7 @@ import { useQuery } from '../data/useQuery'
 import { fetchCanteenGallery } from '../data/queries'
 import { CANTEEN_GALLERY_KEY } from '../data/readKeys'
 import { supabase } from '../lib/supabase'
-import { byVotes, canteenStatusLabel, hourLabel, isOpen, lastReportLabel, ratingChip, superPercent } from '../lib/food'
+import { byVotes, canteenIsOpenAppearance, canteenStatusLabel, hourLabel, isOpen, lastReportLabel, ratingChip, superPercent } from '../lib/food'
 import { tapHaptic } from '../lib/feedback'
 import { useSignInGate } from '../lib/useSignInGate'
 
@@ -36,7 +36,7 @@ export default function Canteens() {
   const { data: photos } = useQuery(CANTEEN_GALLERY_KEY, fetchCanteenGallery, { enabled: !!supabase })
   const thumbs = firstPhotoByCanteen(photos)
   const { pins: pinnedIds, setPin, error: pinError, loading: pinsLoading, reload: reloadPins } = useCanteenPins(canteens)
-  const [savingPin, setSavingPin] = useState(false)
+  const [pinBusyId, setPinBusyId] = useState(null)
 
   const totalVotes = canteens.reduce((total, canteen) => total + canteen.votes, 0)
   const minPrice = c => Math.min(...foods.filter(f => f.canteenId === c.id).map(f => f.price))
@@ -54,8 +54,8 @@ export default function Canteens() {
     .map(c => ({ id: c.id, lat: c.lat, lng: c.lng, label: c.name })), [canteens])
 
   async function togglePin(canteen, pinned) {
-    if (savingPin) return
-    setSavingPin(true)
+    if (pinBusyId) return
+    setPinBusyId(canteen.id)
     try {
       await setPin(canteen.id, pinned)
       tapHaptic()
@@ -63,7 +63,7 @@ export default function Canteens() {
     } catch (error) {
       toast(error.message?.startsWith('You can pin') ? error.message : "Couldn't update your pins. Try again.")
     } finally {
-      setSavingPin(false)
+      setPinBusyId(null)
     }
   }
 
@@ -89,8 +89,14 @@ export default function Canteens() {
 
       {showMap && (
         <div className="card mapcard rise">
-          <MapView points={mapPoints} onOpen={id => navigate(`/canteens/${id}`)} />
-          {mapPoints.length < canteens.length && <small>{canteens.length - mapPoints.length} canteens aren't on the map yet. Open one and add its location.</small>}
+          {mapPoints.length ? (
+            <MapView points={mapPoints} onOpen={id => navigate(`/canteens/${id}`)} />
+          ) : (
+            <div className="map-loading" role="status">No canteens have map pins yet. Open one and drop a location.</div>
+          )}
+          {mapPoints.length < canteens.length && (
+            <small>{canteens.length - mapPoints.length} canteens aren't on the map yet. Open one and add its location.</small>
+          )}
         </div>
       )}
 
@@ -112,15 +118,15 @@ export default function Canteens() {
         )}
         {list.map((c, i) => {
           const voteShare = totalVotes ? Math.round((c.votes / totalVotes) * 100) : 0
-          const open = isOpen(c,now)
+          const open = canteenIsOpenAppearance(c, now)
           const status = canteenStatusLabel(c, now)
-          const lastReport = lastReportLabel(c)
+          const lastReport = lastReportLabel(c, now)
           const pinned = pinOrder.has(c.id)
           return (
             <div key={c.id} className="card canteen-list-item rise" style={{ '--i':Math.min(i,4) }}><Link className="ccard" to={`/canteens/${c.id}`} style={{ '--cc': c.colour }}>
               <CanteenThumb canteen={c} photo={thumbs[c.id]} />
               <div className="cb">
-                <div className="row"><span className="cn">{c.name}</span><span className="vt"><b>{c.votes}</b> {c.votes === 1 ? 'vote' : 'votes'}</span></div>
+                <div className="row"><span className="cn" title={c.name}>{c.name}</span><span className="vt"><b>{c.votes}</b> {c.votes === 1 ? 'vote' : 'votes'}</span></div>
                 {c.knownFor && <small>Known for {c.knownFor.toLowerCase()}</small>}
                 <small className="loc"><LocationIcon />{c.location}</small>
                 <div><span className={'open ' + (open ? 'y' : 'n')}>{status} · {hourLabel(c.opensAt)} to {hourLabel(c.closesAt)}</span></div>
@@ -133,7 +139,9 @@ export default function Canteens() {
             </Link>
               <div className="canteen-card-actions">
                 <button type="button" className="social-icon canteen-pin" aria-label={`Pin ${c.name}`} aria-pressed={pinned}
-                  title={pinned ? 'Unpin canteen' : 'Pin canteen'} disabled={savingPin || pinsLoading || !!pinError} onClick={() => togglePin(c, !pinned)}>
+                  title={pinned ? 'Unpin canteen' : 'Pin canteen'}
+                  disabled={pinBusyId === c.id || pinsLoading || !!pinError}
+                  onClick={() => togglePin(c, !pinned)}>
                   <Pin size={18} aria-hidden="true" />
                 </button>
                 <button type="button" className="social-icon" aria-label={`Share ${c.name}`} onClick={async () => {
@@ -145,8 +153,10 @@ export default function Canteens() {
         })}
         {!loading && !list.length && !matches.length && (
           <div className="card empty">
-            <h3>{term ? `Nothing matches "${q.trim()}"` : 'No canteens open right now'}</h3>
-            <p>{term ? "Try another food, or add it from a canteen's page." : 'Check back later, or see all canteens.'}</p>
+            <h3>{term ? `No canteens match "${q.trim()}"` : 'No canteens open right now'}</h3>
+            <p>{term ? "Try another food or canteen name." : 'Check back later, or see all canteens.'}</p>
+            {term && <button type="button" className="btn sm" onClick={() => { setQ(''); setQuiet(false) }}>Clear search</button>}
+            {!term && sort === 'open' && <button type="button" className="btn sm" onClick={() => setSort('votes')}>Show all canteens</button>}
           </div>
         )}
       </div>
