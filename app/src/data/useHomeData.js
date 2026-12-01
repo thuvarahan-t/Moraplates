@@ -1,7 +1,5 @@
-import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { useFx } from '../lib/fx'
 import { usePost } from '../lib/post'
 import { fetchCatalog, fetchPlatesToday } from './api'
 import { COLOMBO_DAY_MS, startOfColomboDay } from './freshness'
@@ -25,12 +23,8 @@ export function useCatalogData() {
 }
 
 export function useCanteenDirectory() {
-  const { toast } = useFx()
-  const { data, loading, error } = useCatalogData()
-  useEffect(() => {
-    if (error) toast("Couldn't load canteens. Check your connection.")
-  }, [error, toast])
-  return { data: data ?? EMPTY, loading }
+  const catalog = useCatalogData()
+  return { ...catalog, data: catalog.data ?? EMPTY }
 }
 
 export function useHomeData() {
