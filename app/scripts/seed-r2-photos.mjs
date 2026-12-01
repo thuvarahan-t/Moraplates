@@ -95,7 +95,9 @@ function runWrangler(wrangler, config, args, input) {
         CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
         WRANGLER_SEND_METRICS: 'false',
         WRANGLER_WRITE_LOGS: 'false',
-        WRANGLER_LOG: 'info',
+        // The privacy commands report their state at Wrangler's log level.
+        // Keep object operations quiet so readback stays a binary stream.
+        WRANGLER_LOG: args[1] === 'object' ? 'info' : 'log',
       },
     }, (error, stdout) => error ? reject(new Error('Wrangler failed')) : done(stdout))
     child.stdin.on('error', () => {})
