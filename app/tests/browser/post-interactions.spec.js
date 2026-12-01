@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -46,6 +46,7 @@ test('the post editor preserves tall photos and offers each requested crop', asy
   await page.goto('/')
   await page.getByRole('button', { name: 'Post your plate', exact: true }).last().tap()
   const image = '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960"><rect width="100%" height="100%" fill="orange"/></svg>'
+  await expect(page.getByLabel('Take photo', { exact: true })).toHaveCount(0)
   await page.getByLabel('Photo of your plate', { exact: true }).setInputFiles({
     name: 'portrait.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(image),
   })
@@ -57,4 +58,32 @@ test('the post editor preserves tall photos and offers each requested crop', asy
     await page.getByRole('button', { name, exact: true }).tap()
     await expect.poll(() => canvas.evaluate(image => image.width / image.height)).toBeCloseTo(ratio, 2)
   }
+})
+
+test.describe('Android camera', () => {
+  test.use({ userAgent: devices['Pixel 7'].userAgent })
+
+  test('the camera and gallery use separate inputs with the same photo checks', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Post your plate', exact: true }).last().tap()
+    const dialog = page.getByRole('dialog', { name: 'Post your plate' })
+    const camera = dialog.getByLabel('Take photo', { exact: true })
+    const gallery = dialog.getByLabel('Photo of your plate', { exact: true })
+    await expect(camera).toHaveAttribute('capture', 'environment')
+    await expect(gallery).not.toHaveAttribute('capture', /.+/)
+
+    await camera.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('text') })
+    await expect(dialog.getByRole('alert')).toHaveText('Choose a photo file.')
+
+    const data = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 160
+      canvas.height = 120
+      return canvas.toDataURL('image/jpeg').split(',')[1]
+    })
+    await camera.setInputFiles({ name: 'camera.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') })
+    await expect(dialog.getByAltText('Your plate', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Edit photo', exact: true })).toBeVisible()
+  })
 })

@@ -17,6 +17,7 @@ import SideDishes from './SideDishes'
 
 const NEW = '__new'
 const RATING_STARS = { avoid: 2, okay: 3, super: 4 }
+const ANDROID_CAPTURE = typeof navigator !== 'undefined' && /\bAndroid\b/i.test(navigator.userAgent)
 
 async function loadMenu() {
   if (!supabase) return { canteens: SAMPLE_CANTEENS, foods: SAMPLE_FOODS }
@@ -181,7 +182,7 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
               <div className="pf-photo-wrap">
                 <label className={'pick pf-photo' + (displayedPhoto ? ' has' : '') + (pic.processing ? ' busy' : '')}>
                   {displayedPhoto ? <><img src={displayedPhoto} alt="Your plate" /><span className="chg">Change</span></>
-                    : <><CameraIcon /><span>{pic.processing ? 'Adding…' : 'Add photo'}</span></>}
+                    : <><CameraIcon /><span>{pic.processing ? 'Adding…' : ANDROID_CAPTURE ? 'Choose photo' : 'Add photo'}</span></>}
                   <input type="file" accept="image/*" onChange={pickPhoto} disabled={busy || pic.processing} aria-label="Photo of your plate" />
                 </label>
                 {preview && <EditPhotoButton onClick={pic.openEditor} disabled={busy || pic.processing} />}
@@ -216,6 +217,14 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
                   />
                 </div>
               </div>
+              {ANDROID_CAPTURE && (
+                <label className="mini pf-camera">
+                  <CameraIcon size={18} />
+                  Take photo
+                  <input type="file" accept="image/*" capture="environment" onChange={pickPhoto}
+                    disabled={busy || pic.processing} aria-label="Take photo" />
+                </label>
+              )}
             </div>
           )}
 
