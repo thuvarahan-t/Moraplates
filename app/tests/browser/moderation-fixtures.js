@@ -10,7 +10,7 @@ export async function startModerationTestServer({ publicCatalogCache = false } =
     root: fileURLToPath(new URL('../../', import.meta.url)),
     configFile: false,
     envFile: false,
-    cacheDir: 'node_modules/.vite-moderation-test',
+    cacheDir: `.vite/moderation-browser-${process.pid}`,
     plugins: [react()],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
