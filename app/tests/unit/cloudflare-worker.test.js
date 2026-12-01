@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createAssistantFetchHandler } from '../../server/assistant-handler.js'
 import worker from '../../server/cloudflare-worker.js'
@@ -11,6 +12,18 @@ const env = {
 
 function request(path, options) {
   return new Request(`https://moraplates.live${path}`, options)
+}
+
+function shareAsset(onFetch = () => {}) {
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  return { fetch(input) {
+    onFetch(input)
+    return new Response(html, { headers: {
+      'Content-Type': 'text/html',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+      ETag: '"html-hash"',
+    } })
+  } }
 }
 
 test('Cloudflare Worker serves API routes separately from SPA assets', async () => {
@@ -84,4 +97,74 @@ test('Helena accepts streamed Fetch bodies and rejects bytes over the request ca
   assert.equal(greeting.status, 200)
   assert.match((await greeting.json()).answer, /வணக்கம்/)
   assert.deepEqual(upstreams, ['/auth/v1/user', '/rest/v1/rpc/account_access_status'])
+})
+
+test('a post link expands to its own photo and escaped caption for an unfurl', async t => {
+  const id = '11111111-1111-4111-8111-111111111111'
+  const image = `${id}/test.webp`
+  const upstream = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.pathname, '/rest/v1/posts')
+    assert.equal(url.searchParams.get('id'), `eq.${id}`)
+    assert.equal(options.headers.apikey, env.VITE_SUPABASE_ANON_KEY)
+    assert.equal(options.headers.Authorization, undefined)
+    return Response.json([{
+      photo_path: image, caption: 'Fresh $& <rice> & curry "today"',
+      food: { name: 'Rice' }, canteen: { name: 'Goda' },
+    }])
+  })
+  const bindings = { ...env, ASSETS: shareAsset(input => {
+    assert.equal(input.headers.get('if-none-match'), null)
+    assert.equal(input.headers.get('range'), null)
+  }) }
+  const response = await worker.fetch(request(`/posts/${id}?comment=one`, {
+    headers: { 'User-Agent': 'WhatsApp', 'If-None-Match': '"html-hash"', Range: 'bytes=0-90' },
+  }), bindings)
+  const html = await response.text()
+  assert.match(html, /<meta property="og:title" content="Rice · Goda · MoraPlates">/)
+  assert.match(html, /Fresh \$&amp; &lt;rice&gt; &amp; curry &quot;today&quot;/)
+  const imageUrl = `${env.VITE_SUPABASE_URL}/functions/v1/photo?path=${encodeURIComponent(image)}`
+  assert.ok(html.includes(`<meta property="og:image" content="${imageUrl}">`))
+  assert.ok(html.includes(`<meta name="twitter:image" content="${imageUrl}">`))
+  assert.ok(html.includes(`<meta property="og:url" content="https://moraplates.live/posts/${id}">`))
+  assert.equal(response.headers.get('etag'), null)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.equal(upstream.mock.callCount(), 1)
+})
+
+test('canteen links prefer a selected public cover, then the public gallery', async t => {
+  const owner = '11111111-1111-4111-8111-111111111111'
+  const cover = `${owner}/cover.jpg`
+  const gallery = `${owner}/gallery.png`
+  const upstream = t.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname === '/rest/v1/canteen_standings') return Response.json([{
+      name: 'Goda', location: 'Campus', primary_photo_path: url.searchParams.get('id') === 'eq.goda' ? cover : null,
+    }])
+    assert.equal(url.pathname, '/rest/v1/canteen_photos')
+    assert.equal(url.searchParams.get('canteen_id'), 'eq.wala')
+    assert.equal(url.searchParams.get('order'), 'created_at.desc,id.desc')
+    return Response.json([{ photo_path: gallery }])
+  })
+  const bindings = { ...env, ASSETS: shareAsset() }
+  const first = await worker.fetch(request('/canteens/goda'), bindings)
+  assert.ok((await first.text()).includes(`path=${encodeURIComponent(cover)}`))
+  assert.equal(upstream.mock.callCount(), 1)
+  const next = await worker.fetch(request('/canteens/wala/'), bindings)
+  assert.ok((await next.text()).includes(`path=${encodeURIComponent(gallery)}`))
+  assert.equal(upstream.mock.callCount(), 3)
+})
+
+test('missing data gets a safe fallback and browser navigations keep their normal shell', async t => {
+  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json([]))
+  const bindings = { ...env, ASSETS: shareAsset() }
+  const link = '/canteens/hidden'
+  const browser = await worker.fetch(request(link, { headers: { 'Sec-Fetch-Mode': 'navigate' } }), bindings)
+  assert.equal(browser.headers.get('etag'), '"html-hash"')
+  assert.match(browser.headers.get('vary'), /Sec-Fetch-Mode/)
+  assert.equal(upstream.mock.callCount(), 0)
+  const crawler = await worker.fetch(request(link), bindings)
+  const html = await crawler.text()
+  assert.match(html, /<meta property="og:image" content="https:\/\/moraplates.live\/icons\/icon-512.png">/)
+  assert.match(html, /<meta property="og:title" content="MoraPlates">/)
+  assert.doesNotMatch(html, /functions\/v1\/photo/)
+  assert.equal(upstream.mock.callCount(), 1)
 })
