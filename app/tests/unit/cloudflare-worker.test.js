@@ -179,3 +179,13 @@ test('missing data gets a safe fallback and browser navigations keep their norma
   assert.doesNotMatch(html, /functions\/v1\/photo/)
   assert.equal(upstream.mock.callCount(), 1)
 })
+
+test('share previews reject upstream redirects without following them', async t => {
+  const upstream = t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.redirect, 'manual')
+    return new Response(null, { status: 307, headers: { Location: 'https://redirect.invalid/' } })
+  })
+  const response = await worker.fetch(request('/canteens/wala'), { ...env, ASSETS: shareAsset() })
+  assert.match(await response.text(), /og:image" content="https:\/\/moraplates.live\/icons\/icon-512.png"/)
+  assert.equal(upstream.mock.callCount(), 1)
+})

@@ -38,7 +38,7 @@ Development branch `feat/post-and-canteen-improvements` starts at the restored p
 | Branch and scope | Complete | Restored `main` used as the base |
 | Individual changes | Complete | Separate commits for schema, composer, reports, rating, comments, camera, drafts, and sharing |
 | Production build | Passed | Vite build on Node.js 22 |
-| Unit tests | Passed | 80 of 80, including Worker previews and service-worker sharing |
+| Unit tests | Passed | 81 of 81, including Worker previews, redirect rejection, and service-worker sharing |
 | Browser tests | Passed | 68 of 68 in Chromium, including pull gestures, retained feed cards, and feedback for successful actions |
 | Supabase | Passed | The full isolated integration suite passed against the updated schema, including legacy reads of Other reports |
 | Production schema | Applied | The dry run and deployment applied exactly `20261201170000` and `20261201180000` |
