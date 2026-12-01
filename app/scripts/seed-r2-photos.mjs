@@ -11,6 +11,7 @@ import { readPhotoPath } from '../supabase/functions/photo/serve.mjs'
 const ACCOUNT = '4f14bbf5a2ea999d810f6cc5c4189129'
 const BUCKET = 'moraplates-photos'
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+const COPY_CONCURRENCY = 4
 const MIME_BY_EXTENSION = new Map([
   ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.png', 'image/png'], ['.webp', 'image/webp'],
 ])
@@ -138,16 +139,24 @@ async function copyBackup({ root, photos }, wrangler) {
     const run = (args, bytes) => runWrangler(wrangler, config, args, bytes)
     await confirmPrivateBucket(run)
 
-    for (const [index, photo] of photos.entries()) {
-      const number = index + 1
-      // Recheck those exact bytes before piping them through Wrangler.
-      const bytes = await readVerifiedPhoto(root, photo, number)
-      await copyPhoto(run, photo, bytes, number)
-      if (number % 10 === 0 || number === photos.length) console.log(`Copied and verified ${number}/${photos.length} objects.`)
+    for (let offset = 0; offset < photos.length; offset += COPY_CONCURRENCY) {
+      const batch = photos.slice(offset, offset + COPY_CONCURRENCY)
+      const results = await Promise.allSettled(batch.map(async (photo, index) => {
+        const number = offset + index + 1
+        // Recheck those exact bytes before piping them through Wrangler.
+        const bytes = await readVerifiedPhoto(root, photo, number)
+        await copyPhoto(run, photo, bytes, number)
+      }))
+      const failed = results.find(result => result.status === 'rejected')
+      if (failed) throw failed.reason
+      const verified = offset + batch.length
+      if (Math.floor(verified / 10) > Math.floor(offset / 10) || verified === photos.length) {
+        console.log(`Copied and verified ${verified}/${photos.length} objects.`)
+      }
     }
   } finally {
     await rm(config, { force: true })
-    await rmdir(dir)
+    await rmdir(dir).catch(error => { if (error.code !== 'ENOTEMPTY') throw error })
   }
 }
 
