@@ -230,6 +230,28 @@ try{
   assert.equal(check(await a.client.rpc('edit_own_post', postChanges)), null)
   assert.deepEqual(await postDetails(), { ...original, rating: 'okay', caption: 'Edited plate' })
 
+  const sides = ['Egg', 'Dhal']
+  const readSides = async id => check(await guest.from('posts').select('side_dishes').eq('id', id).single()).side_dishes
+  const addSides = { ...postChanges, target_photo_path: null, target_side_dishes: sides }
+  assert.deepEqual(await readSides(post), [], 'Existing plates default to no side dishes')
+  assert.ok((await guest.rpc('edit_own_post_with_sides', addSides)).error)
+  assert.equal((await b.client.rpc('edit_own_post_with_sides', addSides)).error?.code, '42501')
+  assert.equal(check(await a.client.rpc('edit_own_post_with_sides', addSides)), null)
+  assert.deepEqual(await readSides(post), sides)
+  const duplicateSides = { ...addSides, target_side_dishes: ['Egg', 'egg'], target_caption: 'Invalid edit' }
+  assert.equal((await a.client.rpc('edit_own_post_with_sides', duplicateSides)).error?.code, '23514')
+  assert.equal((await postDetails()).caption, 'Edited plate', 'Invalid sides roll back the whole edit')
+  assert.equal(check(await a.client.rpc('edit_own_post', postChanges)), null)
+  assert.deepEqual(await readSides(post), sides, 'Older clients preserve saved side dishes')
+
+  const newPlate = { canteen_id: 'wala', food_id: food, rating: 'okay', photo_path: path, side_dishes: sides }
+  const sidePost = check(await a.client.from('posts').insert(newPlate).select('id').single())
+  assert.deepEqual(await readSides(sidePost.id), sides)
+  check(await a.client.from('posts').delete().eq('id', sidePost.id))
+  assert.equal((await a.client.from('posts').insert({ ...newPlate, side_dishes: [' '] })).error?.code, '23514')
+  check(await a.client.rpc('edit_own_post_with_sides', { ...addSides, target_side_dishes: [] }))
+  assert.deepEqual(await readSides(post), [])
+
   replacementPath = a.id + '/' + randomUUID() + '.png'
   check(await a.client.storage.from('photos').upload(replacementPath, png, { contentType: 'image/png' }))
   assert.equal(check(await a.client.rpc('edit_own_post', { ...postChanges, target_photo_path: replacementPath })), path)
