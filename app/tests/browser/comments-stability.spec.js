@@ -14,6 +14,10 @@ test.afterAll(async () => { await server?.close() })
 test('reopening comments keeps the loaded thread visible while it refreshes', async ({ page }) => {
   const now = Date.now()
   await page.clock.setFixedTime(new Date(now))
+  await page.addInitScript(() => {
+    window.commentVibrations = []
+    Object.defineProperty(navigator, 'vibrate', { value: duration => window.commentVibrations.push(duration) })
+  })
   await useTestSession(page, authorId)
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
   const author = { full_name: 'Plate Author' }
@@ -71,6 +75,7 @@ test('reopening comments keeps the loaded thread visible while it refreshes', as
     await dialog.getByRole('textbox', { name: 'Add a comment' }).fill('A new comment.')
     await dialog.getByRole('button', { name: 'Post', exact: true }).tap()
     await expect(dialog.getByText('A new comment.')).toBeVisible()
+    expect(await page.evaluate(() => window.commentVibrations)).toEqual([10])
     const readsAfterPosting = refreshReads
     await dialog.getByRole('button', { name: 'Close comments' }).tap()
     await expect(dialog).toHaveCount(0)

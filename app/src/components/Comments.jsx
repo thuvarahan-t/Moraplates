@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useAuth, useModeration } from '../lib/auth'
 import { usePost } from '../lib/post'
 import { supabase } from '../lib/supabase'
+import { tapHaptic } from '../lib/feedback'
 import { useSignInGate } from '../lib/useSignInGate'
 import { addComment, deleteComment, fetchComments, friendly } from '../data/queries'
 import { queryKey } from '../data/queryCache'
@@ -195,6 +196,7 @@ function CommentThread({ postId, commentId, onCount, close }) {
     setWriteError('')
     try {
       const comment = await addComment(postId, body, replyTo?.comment.id)
+      tapHaptic(10)
       updateThread(list => list.some(row => row.id === comment.id) ? list : [...list, comment])
       if (replyTo) setExpanded(previous => ({ ...previous, [replyTo.rootId]: true }))
       setPostedId(comment.id)

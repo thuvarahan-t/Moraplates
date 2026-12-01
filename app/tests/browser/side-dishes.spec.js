@@ -87,10 +87,10 @@ test('one main dish can be posted with optional sides, then edited without chang
   await dialog.locator('label.st').nth(3).click()
   await dialog.getByRole('button', { name: 'Post to feed' }).click()
   await expect(dialog.getByRole('alert')).toHaveText('Try posting again.')
-  expect(await page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[], 0])
+  expect(await page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[8], 0])
   await dialog.getByRole('button', { name: 'Post to feed' }).click()
   await expect(page.getByText('With Egg, Dhal', { exact: true })).toBeVisible()
-  await expect.poll(() => page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[18], 1])
+  await expect.poll(() => page.evaluate(() => [window.postVibrations, window.postSounds])).toEqual([[8, 18], 1])
   expect(plate.food_id).toBe(food.id)
   expect(plate.side_dishes).toEqual(['Egg', 'Dhal'])
 
