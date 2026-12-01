@@ -16,11 +16,12 @@ const identityEncoding = value => !value || value.toLowerCase() === 'identity'
 const allowedSize = size => Number.isSafeInteger(size) && size > 0 && size <= MAX_PHOTO_BYTES
 const empty = (status, extra) => new Response(null, { status, headers: { ...PRIVATE_HEADERS, ...extra } })
 
-function imageHeaders(type, etag, size) {
+function imageHeaders(type, etag, size, store = 'r2') {
   return {
     ...PRIVATE_HEADERS,
     'Cache-Control': 'private, no-cache, must-revalidate',
     'Content-Type': type,
+    'Server-Timing': `photo-store;desc="${store}"`,
     ETag: etag,
     ...(size === undefined ? {} : { 'Content-Length': String(size) }),
   }
@@ -162,14 +163,14 @@ export function createPhotoDeliveryFetchHandler(env, { fetchImpl = fetch } = {})
       }
       if (metadataOnly) {
         await origin.body?.cancel()
-        return notModified ? new Response(null, { status: 304, headers: imageHeaders(type, etag) })
-          : new Response(null, { headers: imageHeaders(type, etag, size) })
+        return notModified ? new Response(null, { status: 304, headers: imageHeaders(type, etag, undefined, 'supabase') })
+          : new Response(null, { headers: imageHeaders(type, etag, size, 'supabase') })
       }
 
       const bytes = await readOriginImage(origin.body, type, size)
       if (!bytes) return empty(502)
       if (ctx) ctx.waitUntil(mirrorPhoto(path, sourceVersion, bytes, type))
-      return new Response(bytes, { headers: imageHeaders(type, etag, bytes.byteLength) })
+      return new Response(bytes, { headers: imageHeaders(type, etag, bytes.byteLength, 'supabase') })
     } catch {
       return empty(502)
     }

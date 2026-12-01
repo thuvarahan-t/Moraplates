@@ -74,6 +74,7 @@ test('R2 GET, HEAD and weak conditional reads all require current visibility', a
   assert.equal(response.headers.get('Content-Type'), 'image/jpeg')
   assert.equal(response.headers.get('Cache-Control'), 'private, no-cache, must-revalidate')
   assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff')
+  assert.equal(response.headers.get('Server-Timing'), 'photo-store;desc="r2"')
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), jpeg)
 
   const head = await request({ method: 'HEAD' })
@@ -128,6 +129,7 @@ test('an R2 miss uses the private Supabase function and fills the current versio
   const response = await request({ headers: { Authorization: 'Bearer untrusted', 'If-None-Match': etag } })
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('ETag'), `"${replacement}"`)
+  assert.equal(response.headers.get('Server-Timing'), 'photo-store;desc="supabase"')
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), jpeg)
   await Promise.all(pending)
   assert.deepEqual(calls, [
