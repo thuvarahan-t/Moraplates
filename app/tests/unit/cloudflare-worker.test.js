@@ -142,6 +142,34 @@ test('Other report previews use the marker without requiring a new report type',
   assert.match(await response.text(), /og:title" content="Other issue report/)
 })
 
+test('share previews use the gated Worker image URL when R2 is configured', async t => {
+  const id = '11111111-1111-4111-8111-111111111111'
+  const image = `${id}/test.webp`
+  const version = '1'.repeat(32)
+  const upstream = t.mock.method(globalThis, 'fetch', async url => {
+    if (new URL(url).pathname === '/rest/v1/posts') return Response.json([{ photo_path: image }])
+    assert.equal(new URL(url).pathname, '/rest/v1/rpc/photo_source_version')
+    return Response.json(version)
+  })
+  const bytes = Uint8Array.of(1, 2, 3)
+  const bindings = { ...env, ASSETS: shareAsset(), PHOTO_OBJECTS: {
+    async get(key) {
+      assert.equal(key, `${version}/${image}`)
+      return { size: bytes.length, httpMetadata: { contentType: 'image/webp' }, body: new Response(bytes).body }
+    },
+  } }
+  const response = await worker.fetch(request(`/posts/${id}`), bindings)
+  const html = await response.text()
+  const photo = new URL(`/api/photo?path=${encodeURIComponent(image)}`, 'https://moraplates.live')
+  assert.ok(html.includes(`<meta property="og:image" content="${photo}">`))
+  assert.ok(html.includes(`<meta name="twitter:image" content="${photo}">`))
+  const imageResponse = await worker.fetch(new Request(photo), bindings)
+  assert.equal(imageResponse.status, 200)
+  assert.equal(imageResponse.headers.get('Location'), null)
+  assert.deepEqual(new Uint8Array(await imageResponse.arrayBuffer()), bytes)
+  assert.equal(upstream.mock.callCount(), 2)
+})
+
 test('canteen links prefer a selected public cover, then the public gallery', async t => {
   const owner = '11111111-1111-4111-8111-111111111111'
   const cover = `${owner}/cover.jpg`

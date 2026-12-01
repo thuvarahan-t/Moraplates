@@ -6,6 +6,9 @@
   "workers_dev": true,
   "preview_urls": true,
   "vars": { "PUBLIC_CATALOG_CACHE": "off" },
+  "r2_buckets": [
+    { "binding": "PHOTO_OBJECTS", "bucket_name": "moraplates-photos" }
+  ],
   "routes": [
     { "pattern": "moraplates.live", "custom_domain": true }
   ],

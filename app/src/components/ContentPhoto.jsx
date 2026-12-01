@@ -27,6 +27,7 @@ export default function ContentPhoto({ src, ...props }) {
     }
   }, [viewerId, failedSrc, src])
 
+  // The public request can fail before the viewer's moderation permission resolves.
   return <img {...props} src={viewerId && preview?.viewerId === viewerId && preview.src === src ? preview.url : src}
-    onError={() => { if (viewerId) setFailedSrc(src) }} />
+    onError={() => setFailedSrc(src)} />
 }

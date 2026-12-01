@@ -1,14 +1,27 @@
 import { supabase, supabaseUrl } from './supabase'
 import { decodePhoto, drawCrop, encodePhoto, isProcessed, photoSize } from './crop'
 
-const photoEndpoint = supabase ? `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/photo` : null
+const supabasePhotoEndpoint = supabase ? `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/photo` : null
+const workerPhotoEndpoint = '/api/photo'
+const workerPhotos = import.meta.env.VITE_USE_WORKER_PHOTOS
+const useWorkerPhotos = workerPhotos === '1' || (import.meta.env.PROD && workerPhotos !== '0')
+const photoEndpoint = useWorkerPhotos ? workerPhotoEndpoint : supabasePhotoEndpoint
 
-/** Supabase URL for a photo whose current visibility is checked on each request. */
-export const photoUrl = path => (path && photoEndpoint ? `${photoEndpoint}?path=${encodeURIComponent(path)}` : null)
+/** URL for a published photo whose visibility is checked before delivery. */
+export const photoUrl = path => (path && supabasePhotoEndpoint ? `${photoEndpoint}?path=${encodeURIComponent(path)}` : null)
 
 export function publishedPhotoPath(src) {
-  if (!photoEndpoint || !src?.startsWith(`${photoEndpoint}?`)) return null
-  return new URL(src).searchParams.get('path')
+  if (!supabasePhotoEndpoint || typeof src !== 'string') return null
+  const origin = globalThis.location?.origin
+  try {
+    const source = new URL(src, origin)
+    const endpoint = source.origin + source.pathname
+    if (endpoint !== origin + workerPhotoEndpoint && endpoint !== supabasePhotoEndpoint) return null
+    const paths = source.searchParams.getAll('path')
+    return paths.length === 1 ? paths[0] || null : null
+  } catch {
+    return null
+  }
 }
 
 /** Shrinks any phone photo to at most `max` px on its long side as WebP/JPEG. Already-processed photos pass straight through. */

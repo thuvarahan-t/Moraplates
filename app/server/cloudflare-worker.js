@@ -1,5 +1,5 @@
 import { createAssistantFetchHandler } from './assistant-handler.js'
-import { createPhotoRedirectFetchHandler } from './photo-redirect.js'
+import { createPhotoDeliveryFetchHandler } from './photo-delivery.js'
 import { createPublicCatalogReader } from './public-catalog.js'
 import { isPreviewRequest, previewRoute, renderSharePreview } from './share-preview.js'
 
@@ -31,7 +31,7 @@ function createHandlers(env) {
       if (timing.value) response.headers.set('Server-Timing', timing.value)
       return response
     },
-    '/api/photo': createPhotoRedirectFetchHandler(env),
+    '/api/photo': createPhotoDeliveryFetchHandler(env),
     '/api/catalog': async (request, ctx) => {
       if (mode !== 'all') return Response.json({ error: 'Route not found.' }, { status: 404, headers: noStore })
       if (request.method !== 'GET') {

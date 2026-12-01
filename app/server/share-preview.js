@@ -50,7 +50,7 @@ function injectMeta(html, { title, description, image, url }) {
 
 const clean = value => (value ?? '').trim().replace(/^["']|["']$/g, '').trim()
 
-async function readPreviewData(env, route) {
+async function readPreviewData(env, route, origin) {
   const project = clean(env.VITE_SUPABASE_URL).replace(/\/+$/, '')
   const key = clean(env.VITE_SUPABASE_ANON_KEY)
   if (!project || !key) return null
@@ -80,7 +80,7 @@ async function readPreviewData(env, route) {
 
   function imageUrl(path) {
     if (typeof path !== 'string') return null
-    const url = new URL(`${project}/functions/v1/photo`)
+    const url = env.PHOTO_OBJECTS ? new URL('/api/photo', origin) : new URL(`${project}/functions/v1/photo`)
     url.searchParams.set('path', path)
     return readPhotoPath(url) ? url.href : null
   }
@@ -131,7 +131,7 @@ export async function renderSharePreview(asset, request, route, env) {
   const origin = new URL(request.url).origin
   const [html, data] = await Promise.all([
     asset.clone().text().catch(() => null),
-    readPreviewData(env, route).catch(() => null),
+    readPreviewData(env, route, origin).catch(() => null),
   ])
   if (html === null) return shell()
   const meta = {
