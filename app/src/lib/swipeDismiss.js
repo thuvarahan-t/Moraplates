@@ -3,10 +3,12 @@ import { REDUCED_MOTION } from './motion'
 
 const THRESHOLD = 88
 const MAX_PULL = 160
+const CONTROL = 'button, a, input, textarea, select, label, [role="button"]'
 
 /**
  * Swipe-down-to-close on a sheet header/grabber.
  * Respects prefers-reduced-motion (no drag transform; still dismisses past threshold).
+ * Ignores pointerdown that starts on interactive controls so Close buttons keep working.
  */
 export function useSwipeDismissHandlers({ onDismiss, disabled = false } = {}) {
   const drag = useRef({ active: false, id: null, y0: 0, dy: 0, target: null })
@@ -30,6 +32,7 @@ export function useSwipeDismissHandlers({ onDismiss, disabled = false } = {}) {
 
     const onPointerDown = e => {
       if (disabledRef.current || !e.isPrimary || (e.button !== undefined && e.button !== 0)) return
+      if (e.target?.closest?.(CONTROL)) return
       const state = drag.current
       state.active = true
       state.id = e.pointerId

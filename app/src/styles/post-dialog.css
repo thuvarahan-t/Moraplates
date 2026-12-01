@@ -1,13 +1,13 @@
 /* ---------- Post your plate: compact sheet with a fixed header and an always-visible Post button ---------- */
-dialog#dlg.pd{overflow:hidden;max-height:min(calc(var(--pd-viewport-height,100dvh) - 24px),860px);padding:0;bottom:var(--pd-viewport-bottom,0px)}
+html:has(#dlg[open]){overflow:hidden}
+dialog#dlg.pd{overflow:hidden;max-height:min(calc(var(--pd-viewport-height,100dvh) - 24px),860px);padding:0;margin:auto;inset:0;height:fit-content;bottom:auto}
 dialog#dlg.pd[open]{display:flex;flex-direction:column}
 #dlg.pd #pf{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:0;padding:0}
 #dlg.pd #pf::before{display:none}
-.pd .dh{position:relative;flex:none;padding:14px 14px 10px 20px}
-.pd .dh h2{font-size:23px}
-.pd .x{width:44px;height:44px}
-.pd .dh{touch-action:none;cursor:grab}
-.pd .dh:active{cursor:grabbing}
+.pd .dh{position:relative;flex:none;display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px;padding:14px 14px 10px 20px}
+.pd .dh h2{font-size:23px;margin:0;grid-column:1;grid-row:1}
+.pd .x{width:44px;height:44px;grid-column:2;grid-row:1;z-index:1}
+.pd-grabber{display:none}
 .dd-pop.dd-pop-fixed{left:auto;right:auto;animation:none}
 .pf-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 20px 16px;display:flex;flex-direction:column;gap:14px}
 .pf-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));
@@ -98,9 +98,40 @@ dialog#dlg.pd[open]{display:flex;flex-direction:column}
 
 @media(min-width:761px){.pf-top{--ph:150px}}
 @media(max-width:760px){
-  dialog#dlg.pd{max-height:min(94dvh,calc(var(--pd-viewport-height,100dvh) - 8px));padding-bottom:0}
-  .pd .dh{padding-top:20px}
-  .pd .dh::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:9px;background:var(--line)}
+  dialog#dlg.pd{
+    max-height:min(94dvh,calc(var(--pd-viewport-height,100dvh) - 8px));
+    padding-bottom:0;
+    margin:auto 0 0;
+    inset:auto 0 0;
+    bottom:var(--pd-viewport-bottom,0px);
+    height:auto;
+    width:100%;
+    border-radius:22px 22px 0 0;
+  }
+  .pd .dh{padding-top:28px}
+  .pd-grabber{
+    display:block;
+    grid-column:1 / -1;
+    grid-row:1;
+    justify-self:center;
+    width:42px;
+    height:28px;
+    margin:-8px 0 0;
+    touch-action:none;
+    cursor:grab;
+    position:relative;
+  }
+  .pd-grabber::after{
+    content:"";
+    position:absolute;
+    top:10px;left:50%;
+    width:40px;height:5px;
+    margin-left:-20px;
+    border-radius:9px;
+    background:var(--line);
+  }
+  .pd .dh h2{grid-row:2}
+  .pd .x{grid-row:2}
   .pf-body{padding:2px 16px 14px;gap:12px}
   .pf-foot{padding-left:16px;padding-right:16px}
 }

@@ -24,7 +24,7 @@ import Slideshow, { Credit, Dots } from '../components/Slideshow'
 import { useQuery } from '../data/useQuery'
 import { queryKey } from '../data/queryCache'
 import { addCanteenPhoto, addFood, pinCanteen, castVote, fetchCanteenPage, fetchCanteenPhotos, fetchPosts, friendly, removeVote, reportCanteenStatus } from '../data/queries'
-import { clearHeadingThere, fetchHeadingThereCount, fetchMyHeadingThere, setHeadingThere } from '../data/checkins'
+import { clearHeadingThere, fetchHeadingThereCount, fetchMyHeadingThere, headingStillActive, setHeadingThere } from '../data/checkins'
 import { fetchPlatesByCanteenSince, getMealPlatesRevision, subscribeMealPlates } from '../data/mealPlates'
 import { CANTEEN_READS, FOOD_READS, GALLERY_READS, POST_READS, VOTE_READS } from '../data/readKeys'
 import { useLikeToggle } from '../data/feed'
@@ -32,7 +32,7 @@ import { useAuth } from '../lib/auth'
 import { useCanteenRemoval } from '../lib/useCanteenRemoval'
 import { headingHaptic, tapHaptic, voteHaptic } from '../lib/feedback'
 import { centreOf, useFx } from '../lib/fx'
-import { markLunchEngagement, scheduleHeadingPostNudge } from '../lib/lunchStreak'
+import { clearHeadingPostNudge, markLunchEngagement, scheduleHeadingPostNudge } from '../lib/lunchStreak'
 import { currentMealWindow, mealWindowStartedAt } from '../lib/mealWindow'
 import { usePost } from '../lib/post'
 import { useSignInGate } from '../lib/useSignInGate'
@@ -105,11 +105,13 @@ export default function Canteen() {
       fetchMyHeadingThere(),
     ]).then(([count, mine]) => {
       if (!live) return
+      const active = headingStillActive(mine, now)
       setHeadingCount(count)
-      setIAmHeading(mine?.canteenId === id)
+      setIAmHeading(active && mine?.canteenId === id)
+      if (mine?.canteenId && !active) clearHeadingPostNudge(uid, mine.canteenId)
     }).catch(() => {})
     return () => { live = false }
-  }, [id, uid])
+  }, [id, uid, now])
   useEffect(() => {
     if (!meal) { setMealPlates(0); return }
     let live = true
@@ -230,6 +232,7 @@ export default function Canteen() {
         await clearHeadingThere()
         setIAmHeading(false)
         setHeadingCount(n => Math.max(0, n - 1))
+        clearHeadingPostNudge(uid, c.id)
         tapHaptic()
         toast('Heading cleared')
       } else {
@@ -270,10 +273,12 @@ export default function Canteen() {
             {fav ? <><CheckIcon />Your favourite canteen</> : <><TrophyIcon size={18} />Vote as my favourite</>}
           </button>
         )}
-        {open && (
+        {(open || iAmHeading) && (
           <button type="button" className={'btn heading-there-btn' + (iAmHeading ? ' voted' : photos.length ? ' on-photo' : '')}
             disabled={headingBusy} onClick={headThere} aria-pressed={iAmHeading}>
-            {headingBusy ? '…' : iAmHeading ? 'You’re heading here' : 'Heading there'}
+            {headingBusy
+              ? <LoaderCircle className="heading-busy-spinner" size={18} aria-hidden="true" />
+              : iAmHeading ? 'You’re heading here' : 'Heading there'}
           </button>
         )}
         <div className="canteen-action-icons" role="group" aria-label="Canteen actions">

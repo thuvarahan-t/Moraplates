@@ -165,16 +165,56 @@
 
 .decision-heading-btn {
   justify-self: start;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .decision-closed-line {
   margin: 0;
   font-size: 13px;
   color: var(--mut);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
 }
 
-.decision-closed-line a { font-weight: 700; color: inherit }
+.decision-closed-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.decision-closed-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.decision-clear-heading {
+  border: 0;
+  background: transparent;
+  color: var(--tomt);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.heading-busy-spinner {
+  animation: spin .85s linear infinite;
+}
+
+.heading-nudge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 .decision-tray-status,
 .decision-tray-foot {
@@ -220,26 +260,32 @@
 .heading-nudge-banner p { margin: 0; font-size: 14px }
 
 .ptr-hint {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  left: 0;
+  right: 0;
+  z-index: 18;
   text-align: center;
   font-size: 12px;
   font-weight: 700;
   color: var(--mut);
-  padding: 6px;
+  padding: 8px 12px;
   pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(6px);
 }
+
+.meal-home .bnr { display: none }
+.meal-home .today .hotbar { display: none }
 
 @media (min-width: 761px) {
   .decision-cards {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(260px, 380px));
+    justify-content: start;
   }
 }
 
 @media (max-width: 760px) {
-  .meal-home .bnr { display: none }
-  .meal-home .today .hotbar { display: none }
   .meal-home .today { margin-bottom: 8px; gap: 4px }
   .meal-home #feed .feed-heading h2 {
     font-size: 15px;

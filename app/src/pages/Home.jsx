@@ -22,8 +22,9 @@ import { useFx } from '../lib/fx'
 import { currentMealWindow } from '../lib/mealWindow'
 import { maybeSendMealReminder } from '../lib/mealReminders'
 import {
-  consumeHeadingPostNudge,
+  clearHeadingPostNudge,
   hydrateLunchStreak,
+  peekHeadingPostNudge,
   readLunchStreakLocal,
 } from '../lib/lunchStreak'
 import { usePost } from '../lib/post'
@@ -114,9 +115,11 @@ export default function Home() {
   }, [canteens, pins, pinsLoading, vote?.canteenId, voteReady, meal?.id, uid, now])
 
   useEffect(() => {
-    if (!uid || postOpen) return
-    const due = consumeHeadingPostNudge(uid, now)
-    if (due) setNudge(due)
+    if (!uid || postOpen) {
+      if (!uid) setNudge(null)
+      return
+    }
+    setNudge(peekHeadingPostNudge(uid, now))
   }, [uid, now, postOpen])
 
   const onCounts = useCallback(map => setMealCounts(new Map(map)), [])
@@ -184,7 +187,25 @@ export default function Home() {
         {nudge && (
           <div className="heading-nudge-banner rise">
             <p>Post the plate at {nudge.canteenName}?</p>
-            <button type="button" className="btn sm" onClick={() => { openPost(nudge.canteenId); setNudge(null) }}>Post</button>
+            <div className="heading-nudge-actions">
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  clearHeadingPostNudge(uid, nudge.canteenId)
+                  openPost(nudge.canteenId)
+                  setNudge(null)
+                }}
+              >Post</button>
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={() => {
+                  clearHeadingPostNudge(uid, nudge.canteenId)
+                  setNudge(null)
+                }}
+              >Dismiss</button>
+            </div>
           </div>
         )}
 

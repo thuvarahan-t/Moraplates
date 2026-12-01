@@ -67,6 +67,9 @@ export async function fetchCanteenRecord(id, cache) {
 export function friendly(e) {
   if (e?.code === '42501' || /row-level security/i.test(e?.message ?? '')) return 'Only signed-in @uom.lk accounts can do that.'
   if (e?.code === '23505') return 'That already exists. Pick it from the list instead.'
+  if (e?.code === 'PGRST202' || /could not find the function|schema cache/i.test(e?.message ?? '')) {
+    return 'Heading there isn’t available yet. Try again after the next update.'
+  }
   return e?.message || 'Something went wrong. Try again.'
 }
 

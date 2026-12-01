@@ -28,6 +28,14 @@ export async function fetchMyHeadingThere() {
   return row?.canteen_id ? { canteenId: row.canteen_id, expiresAt: row.expires_at } : null
 }
 
+/** True when a my_heading_there row is still within its 90-minute window. */
+export function headingStillActive(mine, now = Date.now()) {
+  if (!mine?.canteenId) return false
+  if (!mine.expiresAt) return true
+  const expires = typeof mine.expiresAt === 'number' ? mine.expiresAt : Date.parse(mine.expiresAt)
+  return Number.isFinite(expires) ? expires > now : true
+}
+
 export async function recordLunchEngagement() {
   if (!supabase) return 0
   const { data, error } = await supabase.rpc('record_lunch_engagement')

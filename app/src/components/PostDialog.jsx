@@ -216,9 +216,17 @@ export default function PostDialog({ request, onClose, onPosted, onFoodAdded }) 
   return (
     <dialog id="dlg" className="pd" ref={dlg} aria-labelledby="dlgT" onClose={onClose} onCancel={e=>{if(busy)e.preventDefault()}} onClick={e => !busy && e.target === dlg.current && dlg.current.close()}>
       <form id="pf" noValidate onSubmit={submit}>
-        <div className="dh" {...swipe}>
+        <div className="dh">
+          <div className="pd-grabber" aria-hidden="true" {...swipe} />
           <h2 id="dlgT">{editPost ? 'Edit your post' : 'Post your plate'}</h2>
-          <button type="button" className="x" aria-label="Close" disabled={busy} onClick={() => dlg.current.close()}>
+          <button
+            type="button"
+            className="x"
+            aria-label="Close"
+            disabled={busy}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={() => dlg.current?.close()}
+          >
             <CloseIcon />
           </button>
         </div>

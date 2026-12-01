@@ -36,8 +36,9 @@ export function usePullToRefresh({ onRefresh, disabled = false } = {}) {
       const dy = Math.max(0, touch.clientY - state.current.y0)
       state.current.dy = dy
       if (dy > PULL_START) {
+        // Only lock scroll once the PTR hint is visible.
         setPull({ pulling: true, ready: dy >= PULL_TRIGGER, dy })
-        if (dy > 24) e.preventDefault()
+        e.preventDefault()
       }
     }
     const onEnd = () => {

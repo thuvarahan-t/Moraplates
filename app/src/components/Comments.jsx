@@ -71,9 +71,16 @@ export default function Comments({ postId, commentId, onClose, onCount }) {
     <dialog className="cm-dialog" ref={dialog} onClose={onClose} aria-labelledby={title}
       onPointerDown={event => { backdropPress.current = event.target === event.currentTarget }}
       onClick={event => { if (backdropPress.current && event.target === event.currentTarget) close() }}>
-      <header className="cm-header" {...swipe}>
+      <header className="cm-header">
+        <div className="cm-grabber" aria-hidden="true" {...swipe} />
         <h2 id={title} ref={heading} tabIndex={-1}>Comments</h2>
-        <button className="cm-close" type="button" aria-label="Close comments" onClick={close}><CloseIcon size={20} /></button>
+        <button
+          className="cm-close"
+          type="button"
+          aria-label="Close comments"
+          onPointerDown={e => e.stopPropagation()}
+          onClick={close}
+        ><CloseIcon size={20} /></button>
       </header>
       {supabase ? <CommentThread postId={postId} commentId={commentId} onCount={onCount} close={close} />
         : <p className="cm-status">Comments are available when a live project is connected.</p>}

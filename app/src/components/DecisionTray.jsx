@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { LoaderCircle } from 'lucide-react'
 import { Link } from './NavLinks'
 import ContentPhoto from './ContentPhoto'
 import CountUp from './CountUp'
 import { useCanteenPins, PIN_LIMIT } from '../data/useCanteenPins'
-import { clearHeadingThere, fetchHeadingThereCount, fetchMyHeadingThere, setHeadingThere } from '../data/checkins'
+import {
+  clearHeadingThere,
+  fetchHeadingThereCount,
+  fetchMyHeadingThere,
+  headingStillActive,
+  setHeadingThere,
+} from '../data/checkins'
 import { fetchLatestPlateThumbsSince, fetchPlatesByCanteenSince, subscribeMealPlates, getMealPlatesRevision } from '../data/mealPlates'
 import { canteenIsOpenAppearance, canteenSuper, superPercent, totalRatings } from '../lib/food'
 import { closeLabel } from '../lib/canteenTiming'
@@ -11,12 +18,18 @@ import { headingHaptic, tapHaptic } from '../lib/feedback'
 import { plural } from '../lib/format'
 import { useFx } from '../lib/fx'
 import { useAuth } from '../lib/auth'
-import { markLunchEngagement, scheduleHeadingPostNudge } from '../lib/lunchStreak'
+import { clearHeadingPostNudge, markLunchEngagement, scheduleHeadingPostNudge } from '../lib/lunchStreak'
 import { mealWindowStartedAt } from '../lib/mealWindow'
 import { useSignInGate } from '../lib/useSignInGate'
 import { friendly } from '../data/queries'
 import { FlameIcon } from './icons'
 import '../styles/decision-tray.css'
+
+function mealEndClock(endMinute) {
+  const h = Math.floor(endMinute / 60)
+  const m = endMinute % 60
+  return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'pm' : 'am'}`
+}
 
 export default function DecisionTray({
   meal,
@@ -68,10 +81,16 @@ export default function DecisionTray({
   useEffect(() => {
     let live = true
     fetchMyHeadingThere().then(mine => {
-      if (live) setHeadingId(mine?.canteenId ?? null)
+      if (!live) return
+      if (!headingStillActive(mine, now)) {
+        setHeadingId(null)
+        if (mine?.canteenId) clearHeadingPostNudge(uid, mine.canteenId)
+        return
+      }
+      setHeadingId(mine.canteenId)
     }).catch(() => {})
     return () => { live = false }
-  }, [uid, revision])
+  }, [uid, revision, now])
 
   const trayCanteens = useMemo(() => {
     const byId = Object.fromEntries(canteens.map(c => [c.id, c]))
@@ -128,10 +147,12 @@ export default function DecisionTray({
     e.stopPropagation()
     if (!gate('to say you’re heading there') || headingBusy) return
     setHeadingBusy(canteen.id)
+    const previousId = headingId
     try {
       if (headingId === canteen.id) {
         await clearHeadingThere()
         setHeadingId(null)
+        clearHeadingPostNudge(uid, canteen.id)
         setHeadingCounts(prev => {
           const next = new Map(prev)
           next.set(canteen.id, Math.max(0, (next.get(canteen.id) ?? 1) - 1))
@@ -143,7 +164,15 @@ export default function DecisionTray({
         const count = await setHeadingThere(canteen.id)
         headingHaptic()
         setHeadingId(canteen.id)
-        setHeadingCounts(prev => new Map(prev).set(canteen.id, count))
+        setHeadingCounts(prev => {
+          const next = new Map(prev)
+          if (previousId && previousId !== canteen.id) {
+            next.set(previousId, Math.max(0, (next.get(previousId) ?? 1) - 1))
+          }
+          next.set(canteen.id, count)
+          return next
+        })
+        if (previousId && previousId !== canteen.id) clearHeadingPostNudge(uid, previousId)
         scheduleHeadingPostNudge(uid, canteen.id, canteen.name)
         markLunchEngagement(uid).catch(() => {})
         toast(`Heading to ${canteen.name}`)
@@ -156,21 +185,29 @@ export default function DecisionTray({
   }
 
   useEffect(() => {
-    if (!openPins.length) return
+    const ids = [...new Set([
+      ...openPins.map(c => c.id),
+      ...(headingId ? [headingId] : []),
+    ])]
+    if (!ids.length) return
     let live = true
-    Promise.all(openPins.map(c => fetchHeadingThereCount(c.id).then(n => [c.id, n])))
+    Promise.all(ids.map(id => fetchHeadingThereCount(id).then(n => [id, n])))
       .then(rows => {
         if (!live) return
-        setHeadingCounts(new Map(rows))
+        setHeadingCounts(prev => {
+          const next = new Map(prev)
+          for (const [id, n] of rows) next.set(id, n)
+          return next
+        })
       })
       .catch(() => {})
     return () => { live = false }
-  }, [openPins.map(c => c.id).join('|'), revision])
+  }, [openPins.map(c => c.id).join('|'), headingId, revision])
 
   return (
     <section className="decision-tray rise" aria-label={`${meal.openLabel} decisions`}>
       <div className="decision-tray-head">
-        <p className="decision-tray-kicker">{meal.openLabel}</p>
+        <p className="decision-tray-kicker">until {mealEndClock(meal.end)}</p>
         {showHot && (
           <Link className="decision-hot" to={`/canteens/${hotCanteen.id}/foods/${hot.id}`}>
             <FlameIcon size={16} />
@@ -231,7 +268,9 @@ export default function DecisionTray({
                     disabled={headingBusy === canteen.id}
                     onClick={e => toggleHeading(e, canteen)}
                   >
-                    {headingBusy === canteen.id ? '…' : mine ? 'You’re heading' : 'Heading there'}
+                    {headingBusy === canteen.id
+                      ? <LoaderCircle className="heading-busy-spinner" size={16} aria-hidden="true" />
+                      : mine ? 'You’re heading' : 'Heading there'}
                   </button>
                 </div>
               )
@@ -240,12 +279,27 @@ export default function DecisionTray({
           {closedPins.length > 0 && (
             <p className="decision-closed-line">
               Closed now:{' '}
-              {closedPins.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && ' · '}
-                  <Link to={`/canteens/${c.id}`}>{c.name}</Link>
-                </span>
-              ))}
+              {closedPins.map((c, i) => {
+                const mineClosed = headingId === c.id
+                return (
+                  <span key={c.id} className="decision-closed-item">
+                    {i > 0 && ' · '}
+                    <Link to={`/canteens/${c.id}`}>{c.name}</Link>
+                    {mineClosed && (
+                      <button
+                        type="button"
+                        className="decision-clear-heading"
+                        disabled={headingBusy === c.id}
+                        onClick={e => toggleHeading(e, c)}
+                      >
+                        {headingBusy === c.id
+                          ? <LoaderCircle className="heading-busy-spinner" size={14} aria-hidden="true" />
+                          : 'Clear heading'}
+                      </button>
+                    )}
+                  </span>
+                )
+              })}
             </p>
           )}
         </>

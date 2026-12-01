@@ -74,12 +74,17 @@ export default function DishConfidenceSheet({ food, canteen, photos: seedPhotos 
     >
       <form method="dialog" className="dish-sheet-panel" onSubmit={e => e.preventDefault()}>
         <div className="dish-sheet-grabber" aria-hidden="true" {...swipe} />
-        <header>
+        <header {...swipe}>
           <div>
             <h2 id={titleId}>{food.name}</h2>
             <p>Rs {food.price} · {canteen.name}</p>
           </div>
-          <button type="button" className="mini" onClick={onClose}>Close</button>
+          <button
+            type="button"
+            className="mini"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={onClose}
+          >Close</button>
         </header>
 
         {total === 0 ? (

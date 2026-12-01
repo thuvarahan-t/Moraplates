@@ -10,9 +10,11 @@ import '../styles/discovery-rails.css'
 const FORTY_FIVE = 45 * 60_000
 
 export default function DiscoveryRails({ meal, canteens, now = Date.now(), variant = 'full' }) {
-  const since = meal ? mealWindowStartedAt(meal, now) : now - FORTY_FIVE
+  const mealSince = meal ? mealWindowStartedAt(meal, now) : null
+  const recentSince = now - FORTY_FIVE
   const [revision, setRevision] = useState(getMealPlatesRevision)
-  const [counts, setCounts] = useState(() => new Map())
+  const [mealCounts, setMealCounts] = useState(() => new Map())
+  const [recentCounts, setRecentCounts] = useState(() => new Map())
   const [thumbs, setThumbs] = useState(() => new Map())
   const [ready, setReady] = useState(false)
 
@@ -23,21 +25,23 @@ export default function DiscoveryRails({ meal, canteens, now = Date.now(), varia
     setReady(false)
     const ids = canteens.map(c => c.id)
     Promise.all([
-      fetchPlatesByCanteenSince(since),
-      fetchLatestPlateThumbsSince(Math.max(since, now - FORTY_FIVE), ids),
-    ]).then(([c, t]) => {
+      mealSince ? fetchPlatesByCanteenSince(mealSince) : Promise.resolve(new Map()),
+      fetchPlatesByCanteenSince(recentSince),
+      fetchLatestPlateThumbsSince(recentSince, ids),
+    ]).then(([mealMap, recentMap, nextThumbs]) => {
       if (!live) return
-      setCounts(c)
-      setThumbs(t)
+      setMealCounts(mealMap)
+      setRecentCounts(recentMap)
+      setThumbs(nextThumbs)
       setReady(true)
     }).catch(() => { if (live) setReady(true) })
     return () => { live = false }
-  }, [since, now, canteens, revision])
+  }, [mealSince, recentSince, canteens, revision])
 
   const rails = useMemo(() => {
     const recent = canteens
-      .filter(c => (counts.get(c.id) ?? 0) > 0)
-      .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))
+      .filter(c => (recentCounts.get(c.id) ?? 0) > 0)
+      .sort((a, b) => (recentCounts.get(b.id) ?? 0) - (recentCounts.get(a.id) ?? 0))
       .slice(0, 8)
 
     const closing = canteens
@@ -50,7 +54,7 @@ export default function DiscoveryRails({ meal, canteens, now = Date.now(), varia
       .slice(0, 8)
 
     const quiet = canteens
-      .filter(c => canteenIsOpenAppearance(c, now) && !(counts.get(c.id) > 0))
+      .filter(c => canteenIsOpenAppearance(c, now) && !(mealCounts.get(c.id) > 0))
       .slice(0, 8)
 
     if (variant === 'meal-phone') {
@@ -64,12 +68,12 @@ export default function DiscoveryRails({ meal, canteens, now = Date.now(), varia
       { id: 'closing', title: 'Closes within 30 min', items: closing },
       { id: 'quiet', title: `No photo this ${meal?.label || 'meal'}`, items: quiet },
     ].filter(rail => rail.items.length)
-  }, [canteens, counts, now, variant, meal])
+  }, [canteens, mealCounts, recentCounts, now, variant, meal])
 
   if (!ready && variant === 'meal-phone') {
     return <div className="discovery-rails discovery-rails-slot" aria-hidden="true" />
   }
-  if (!rails.length) return variant === 'meal-phone' ? null : null
+  if (!rails.length) return null
 
   return (
     <div className={'discovery-rails' + (variant === 'meal-phone' ? ' discovery-rails-slot' : '')} aria-label="Canteen discovery">
@@ -77,23 +81,28 @@ export default function DiscoveryRails({ meal, canteens, now = Date.now(), varia
         <section key={rail.id} className="discovery-rail">
           <h3>{rail.title}</h3>
           <div className="discovery-rail-track">
-            {rail.items.map(c => (
-              <Link key={c.id} className="discovery-rail-card" to={`/canteens/${c.id}`}>
-                <div className="discovery-rail-media" style={{ '--cc': c.colour }}>
-                  {(thumbs.get(c.id) || c.primaryPhoto?.url || c.photo)
-                    ? <ContentPhoto src={thumbs.get(c.id) || c.primaryPhoto?.url || c.photo} alt="" loading="lazy" />
-                    : <span aria-hidden="true" />}
-                </div>
-                <b>{c.name}</b>
-                <small>
-                  {rail.id === 'quiet'
-                    ? 'Open now'
-                    : (counts.get(c.id) ?? 0)
-                      ? `${counts.get(c.id)} this ${meal?.label || 'hour'}`
-                      : 'Open now'}
-                </small>
-              </Link>
-            ))}
+            {rail.items.map(c => {
+              const count = rail.id === 'recent'
+                ? (recentCounts.get(c.id) ?? 0)
+                : (mealCounts.get(c.id) ?? 0)
+              return (
+                <Link key={c.id} className="discovery-rail-card" to={`/canteens/${c.id}`}>
+                  <div className="discovery-rail-media" style={{ '--cc': c.colour }}>
+                    {(thumbs.get(c.id) || c.primaryPhoto?.url || c.photo)
+                      ? <ContentPhoto src={thumbs.get(c.id) || c.primaryPhoto?.url || c.photo} alt="" loading="lazy" />
+                      : <span aria-hidden="true" />}
+                  </div>
+                  <b>{c.name}</b>
+                  <small>
+                    {rail.id === 'quiet'
+                      ? 'Open now'
+                      : rail.id === 'recent'
+                        ? (count ? `${count} in 45 min` : 'Open now')
+                        : (count ? `${count} this ${meal?.label || 'hour'}` : 'Open now')}
+                  </small>
+                </Link>
+              )
+            })}
           </div>
         </section>
       ))}

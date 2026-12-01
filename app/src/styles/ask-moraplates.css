@@ -23,14 +23,10 @@ html:has(.helena-panel[open]) {
   cursor: pointer;
   touch-action: manipulation;
 }
-/* Keep the launcher clear of the install card and Profile tab on narrow screens. */
+/* Keep the launcher clear of the Profile tab on narrow screens. */
 @media (max-width: 759px) {
   .helena-launcher {
     right: max(calc(var(--helena-edge) + 8px), env(safe-area-inset-right, 0px));
-  }
-  html:has(.pwa-card) .helena-launcher {
-    bottom: calc(var(--helena-floor) + 92px);
-    right: max(calc(var(--helena-edge) + 28px), env(safe-area-inset-right, 0px));
   }
 }
 
@@ -194,8 +190,19 @@ dialog.helena-panel[open] {
 @media (max-width: 760px) {
   .helena-launcher, .helena-panel {
     --helena-edge: 12px;
-    --helena-floor: calc(var(--app-bottom-chrome) + 12px);
+    --helena-floor: calc(var(--app-bottom-chrome) + 16px);
+  }
+  /* Keep the launcher clear of Share/Profile; panel stays full-edge width. */
+  .helena-launcher {
     right: max(72px, env(safe-area-inset-right, 0px));
+  }
+  dialog.helena-panel {
+    right: max(var(--helena-edge), env(safe-area-inset-right, 0px));
+  }
+  html:has(.pwa-card) .helena-launcher {
+    bottom: calc(var(--helena-floor) + 108px);
+    right: max(16px, env(safe-area-inset-left, 0px));
+    left: auto;
   }
 }
 
