@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Canteen locations and map pins at the University of Moratuwa.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Campus canteens · MoraPlates</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #fff4e4;
+      --surface: #fff;
+      --text: #2a1a17;
+      --secondary: #6e5a54;
+      --brand: #6b1e2a;
+      --line: #e8d5cd;
+      font: 100%/1.5 system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #170c0e;
+        --surface: #24151a;
+        --text: #fbefe6;
+        --secondary: #c4aea6;
+        --brand: #f3b6a6;
+        --line: #51323a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--text); background: var(--background); }
+    a { color: var(--brand); text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    .wrap { width: min(100% - 2rem, 54rem); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--line); }
+    header .wrap { padding-block: .9rem; }
+    .home { display: inline-block; padding: .3rem 0; font-weight: 750; }
+    main { padding-block: clamp(1.75rem, 5vw, 3.5rem); }
+    h1, h2, h3, p { margin: 0; }
+    h1 { color: var(--brand); font-size: clamp(2.1rem, 7vw, 3.35rem); line-height: 1.06; letter-spacing: -.04em; }
+    .intro { margin-top: .65rem; color: var(--secondary); }
+    section { margin-top: 2rem; }
+    h2 { margin-bottom: .65rem; font-size: 1.25rem; }
+    h3 { font-size: 1rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .75rem; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    .cards li { padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); }
+    .cards p { margin-top: .2rem; color: var(--secondary); }
+    .maps { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .maps a { display: block; padding: .6rem .85rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); font-weight: 650; }
+    footer { margin-top: 1.75rem; color: var(--secondary); font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap"><a class="home" href="/" aria-label="MoraPlates home">MoraPlates</a></div>
+  </header>
+  <main class="wrap">
+    <h1>Campus canteens</h1>
+    <p class="intro">Find canteens and food outlets at the University of Moratuwa.</p>
+
+    <section aria-labelledby="map-pins">
+      <h2 id="map-pins">Map pins</h2>
+      <ul class="maps">
+        <li><a href="https://www.openstreetmap.org/?mlat=6.796924&amp;mlon=79.899594#map=19/6.796924/79.899594" aria-label="Wala Canteen on OpenStreetMap">Wala Canteen</a></li>
+        <li><a href="https://www.openstreetmap.org/?mlat=6.796366&amp;mlon=79.900150#map=19/6.796366/79.900150" aria-label="Goda Canteen on OpenStreetMap">Goda Canteen</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="campus-locations">
+      <h2 id="campus-locations">Campus locations</h2>
+      <ul class="cards">
+        <li><h3>Canteen C1</h3><p>In the newer canteen building by the Old Gymnasium.</p></li>
+        <li><h3>Canteen C2</h3><p>West wing of the Dr. L. H. Sumanadasa Building.</p></li>
+        <li><h3>L Block Canteen (C3)</h3><p>Inside L Block.</p></li>
+        <li><h3>Hostel Village Canteen (C4)</h3><p>At the university’s hostel village.</p></li>
+        <li><h3>Canteen C5</h3><p>Upstairs from C1, by the Old Gymnasium.</p></li>
+        <li><h3>Staff Canteen (C6)</h3><p>Upstairs from C1, by the Old Gymnasium.</p></li>
+        <li><h3>Civil Engineering sales centre (SBC)</h3><p>At the Civil Engineering Complex.</p></li>
+        <li><h3>Staff Snack Bar (SBS)</h3><p>Near the Department of Mechanical Engineering.</p></li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>Campus locations from <a href="https://uom.lk/student-support">University of Moratuwa Student Support</a>.</p>
+    </footer>
+  </main>
+</body>
+</html>

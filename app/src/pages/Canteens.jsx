@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router'
 import { Link } from '../components/NavLinks'
 import MapView from '../components/MapView'
 import CanteenThumb, { firstPhotoByCanteen } from '../components/CanteenThumb'
+import CanteenDirectoryUnavailable from '../components/CanteenDirectoryUnavailable'
 import Loader from '../components/Loader'
 import { LocationIcon, MapIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { useCanteenDirectory } from '../data/useHomeData'
@@ -22,7 +23,7 @@ const SORTS = [['votes', 'Top voted'], ['open', 'Open now'], ['cheap', 'Cheapest
 
 /** Canteens ranked by this week's votes, food search, map (renderCanteens() in index.html). */
 export default function Canteens() {
-  const { data, loading } = useCanteenDirectory()
+  const { data, loading, error, reload } = useCanteenDirectory()
   const { canteens, foods } = data
   const navigate = useNavigate()
   const {toast}=useFx()
@@ -66,6 +67,12 @@ export default function Canteens() {
       setSavingPin(false)
     }
   }
+
+  if (error) return (
+    <section className="view"><div className="band"><div className="wrap">
+      <CanteenDirectoryUnavailable title="Couldn't load live canteens" onRetry={reload} />
+    </div></div></section>
+  )
 
   return (
     <section className="view"><div className="band"><div className="wrap">

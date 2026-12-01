@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Images, LoaderCircle, Navigation, Share2 } from 'lucide-react'
 import CanteenClosure from '../components/CanteenClosure'
+import CanteenDirectoryUnavailable from '../components/CanteenDirectoryUnavailable'
 import CanteenPhotoManager from '../components/CanteenPhotoManager'
 import CanteenReport from '../components/CanteenReport'
 import { exportPhoto } from '../lib/photoEdit'
@@ -50,7 +51,7 @@ export default function Canteen() {
       myVote: null,
     } : null
   }, [id])
-  const { data, loading, error } = useQuery(queryKey('canteen', id), () => fetchCanteenPage(id, uid, cache), {
+  const { data, loading, error, reload } = useQuery(queryKey('canteen', id), () => fetchCanteenPage(id, uid, cache), {
     enabled: !!supabase,
     initialData: sample,
     expiresAt: data => data?.expiresAt,
@@ -86,7 +87,8 @@ export default function Canteen() {
     return (
       <section className="view"><div className="band"><div className="wrap">
         <Back />
-        <div className="card empty"><h3>{error ? "Couldn't load this canteen" : 'Canteen not found'}</h3><p>{error ? 'Check your connection and try again.' : 'It may have been removed.'}</p></div>
+        {error ? <CanteenDirectoryUnavailable title="Couldn't load this canteen" onRetry={reload} />
+          : <div className="card empty"><h3>Canteen not found</h3><p>It may have been removed.</p></div>}
       </div></div></section>
     )
   }

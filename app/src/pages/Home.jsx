@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useOutletContext } from 'react-router'
 import { Link } from '../components/NavLinks'
+import CanteenDirectoryUnavailable from '../components/CanteenDirectoryUnavailable'
 import FeedSection from '../components/FeedSection'
 import HomeBanner from '../components/HomeBanner'
 import People from '../components/People'
@@ -13,7 +14,7 @@ const colomboHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo',
 
 export default function Home() {
   const homeRegion = useRef(null)
-  const { data } = useHomeData()
+  const { data, error, reload } = useHomeData()
   const firstName = useOutletContext()
   const { canteens, foods, platesToday } = data
   const hour = Number(colomboHour.format())
@@ -41,7 +42,8 @@ export default function Home() {
         </div>
         <div className="social-layout">
           <div>
-            <HomeBanner canteens={canteens} />
+            {error ? <CanteenDirectoryUnavailable title="Couldn't load live canteens" onRetry={reload} />
+              : <HomeBanner canteens={canteens} />}
             <FeedSection canteens={canteens} homeRegion={homeRegion} />
           </div>
           <aside className="social-aside"><People compact /></aside>
